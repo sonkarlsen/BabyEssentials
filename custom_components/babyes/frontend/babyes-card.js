@@ -15,7 +15,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.3.1";
+  const VERSION = "0.4.0";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -57,7 +57,8 @@
       nowWord: "nå", editSleepAria: "Rediger søvn {a} til {b}",
       noSleepDay: "Ingen søvn registrert denne dagen.", addPastSleep: "Legg til søvn som er over",
       total: "Totalt", bottle1: "1 flaske", bottles: "{n} flasker", last7: "Siste 7 dager",
-      vsPrev: "{p} % fra uka før", barAria: "{d}: {b} ml brystmelk, {f} ml MME",
+      vsPrev: "{p} % fra uka før", barAria: "{d}: {t} ml totalt, {b} ml brystmelk, {f} ml MME",
+      prevWeek: "Forrige uke", nextWeek: "Neste uke", barHint: "Trykk på en søyle for å se dagen",
       editFeedAria: "Rediger flaske kl. {t}", feedLine: "{b} brystmelk, {f} MME",
       noFeedDay: "Ingen flasker registrert denne dagen.",
       dialToday: "Søvn i dag på døgnet", dialSleep: "Søvnperioder på døgnet", dialFeed: "Flasker på døgnet",
@@ -121,7 +122,8 @@
       nowWord: "now", editSleepAria: "Edit sleep {a} to {b}",
       noSleepDay: "No sleep registered this day.", addPastSleep: "Add a finished sleep",
       total: "Total", bottle1: "1 bottle", bottles: "{n} bottles", last7: "Last 7 days",
-      vsPrev: "{p} % vs. the week before", barAria: "{d}: {b} ml breast milk, {f} ml formula",
+      vsPrev: "{p} % vs. the week before", barAria: "{d}: {t} ml in total, {b} ml breast milk, {f} ml formula",
+      prevWeek: "Previous week", nextWeek: "Next week", barHint: "Tap a bar to see that day",
       editFeedAria: "Edit bottle at {t}", feedLine: "{b} breast milk, {f} formula",
       noFeedDay: "No bottles registered this day.",
       dialToday: "Sleep today on a 24-hour clock", dialSleep: "Sleep periods on a 24-hour clock", dialFeed: "Bottles on a 24-hour clock",
@@ -192,6 +194,12 @@
   const clampMl = (v) => Math.max(0, Math.min(1000, Math.round(num(v))));
   const dayStart = (k) => fromKey(k).getTime();
   const dayEnd = (k) => fromKey(addDays(k, 1)).getTime();
+  // "16.–22. nov." / "Nov 16 – 22" for a week that is not the current one.
+  const spanLabel = (a, b) => {
+    const o = { day: "numeric", month: "short" };
+    try { return new Intl.DateTimeFormat(LOCALE, o).formatRange(fromKey(a), fromKey(b)); }
+    catch (_) { return `${fmt(fromKey(a), o)} – ${fmt(fromKey(b), o)}`; }
+  };
 
   const range = (r, now) => [Date.parse(r.start), r.end ? Date.parse(r.end) : now];
   const minutesIn = (records, a, b, now) => {
@@ -518,6 +526,22 @@
   .bars .stack{width:min(100%,26px);display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden}
   .bars .stack i{display:block}
   .bars .lab{font-size:12px;color:var(--be-muted)}.bars .lab.today{color:var(--be-ink);font-weight:700}
+  /* each bar is a button: tap it to see that day's total, breast milk and formula */
+  .bars button.b{padding:0;border:0;border-radius:8px;background:none}
+  .bars .stack{transition:opacity .2s ease}
+  .bars.picking .b:not([aria-pressed=true]) .stack{opacity:.4}
+  .bars .b[aria-pressed=true] .lab{color:var(--be-ink);font-weight:700}
+  .pick{display:flex;flex-direction:column;gap:8px;animation:be-pop .22s ease}
+  .pick .hdr h3::first-letter{text-transform:uppercase}
+  .totals.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .t-total{background:var(--be-field)}
+  .hint{margin:0;font-size:13px;text-align:center;color:var(--be-muted)}
+  /* week header with arrows to browse earlier weeks */
+  .wnav{display:flex;align-items:center;gap:4px;margin:-6px -8px 0}
+  .wnav .round{width:40px;height:40px;background:transparent}
+  .wnav .mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .wnav h3{margin:0;font-size:16px;font-weight:700}
+  .wnav span{font-size:13px;color:var(--be-muted)}
   .item{width:100%;min-height:58px;display:flex;align-items:center;gap:10px;padding:0;border:0;border-top:1px solid var(--be-line);background:transparent;text-align:left}
   .item:first-child{border-top:0}
   .item .tm{width:48px;font-size:15px;color:var(--be-muted)}
@@ -547,6 +571,11 @@
   .intro .section.bare>*:nth-child(4){animation-delay:.2s}
   .intro .section.bare>*:nth-child(n+5){animation-delay:.24s}
   .swap .scroll{animation:be-fade-in .22s ease}
+  /* switching between Sleep and Bottles slides in from the side it came from */
+  @keyframes be-from-right{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+  @keyframes be-from-left{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+  .swipe-next .scroll{animation:be-from-right .3s cubic-bezier(.2,.8,.2,1)}
+  .swipe-prev .scroll{animation:be-from-left .3s cubic-bezier(.2,.8,.2,1)}
   .stepper .val.bump{animation:be-bump .18s ease}
   @media (prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important;transition:none!important}}
   `;
@@ -569,6 +598,8 @@
       this._form = null;
       this._tab = "sleep";
       this._view = dayKey(new Date());
+      this._wk = this._view;   // the day the week overview / 7-day chart is anchored to
+      this._pick = null;       // the bottle bar tapped in the 7-day chart
       this._unsub = null;
       this._started = false;
       this._gen = 0;
@@ -592,7 +623,7 @@
       this.shadowRoot.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target?.dataset?.ml) e.target.blur(); });
       this._sheet.addEventListener("close", () => {
         clearTimeout(this._closeTimer); clearTimeout(this._introTimer);
-        this._sheet.classList.remove("closing", "intro", "swap", "dragging", "dragout");
+        this._sheet.classList.remove("closing", "intro", "swap", "swipe-next", "swipe-prev", "dragging", "dragout");
         this._sheet.style.transform = ""; this._sheet.style.transition = "";
         this._pane = null; this._form = null; this._sheet.innerHTML = "";
       });
@@ -604,22 +635,38 @@
 
     // Swipe the sheet down to close it: from the handle and title anywhere,
     // and from the content when it is scrolled to the top.
+    // In the history, swipe left or right to switch between Sleep and Bottles.
     _initSwipe() {
       const sheet = this._sheet;
       let d = null;
-      const begin = (y, target) => {
+      const content = () => sheet.querySelector(".scroll");
+      const begin = (x, y, target, touch) => {
         if (!sheet.open || sheet.classList.contains("closing")) return;
         if (target.closest?.("input,textarea,select")) return;
         const scroll = target.closest?.(".scroll");
-        d = { y0: y, y: y, t0: performance.now(), scroll, on: false };
+        d = { x0: x, y0: y, x, y, t0: performance.now(), scroll, on: false, dir: "", canH: touch && this._pane === "history" };
       };
-      const move = (y, ev) => {
+      const move = (x, y, ev) => {
         if (!d) return;
-        const dy = y - d.y0;
-        d.y = y;
+        d.x = x; d.y = y;
+        const dx = x - d.x0, dy = y - d.y0;
+        // Decide once, on the first clear movement, whether this is a sideways or a vertical gesture.
+        if (!d.dir) {
+          const ax = Math.abs(dx), ay = Math.abs(dy);
+          if (ax < 10 && ay < 8) return;
+          d.dir = ax > ay ? "h" : "v";
+          if (d.dir === "h" && !d.canH) { d = null; return; }
+        }
+        if (d.dir === "h") {
+          // The content follows the finger a little; less when there is no tab on that side.
+          const sc = content();
+          const can = dx < 0 ? this._tab === "sleep" : this._tab === "feed";
+          if (sc) { sc.style.transition = "none"; sc.style.transform = `translateX(${(dx * (can ? 0.35 : 0.1)).toFixed(1)}px)`; }
+          if (ev.cancelable) ev.preventDefault(); // keep the content from scrolling while swiping sideways
+          return;
+        }
         if (!d.on) {
-          if (dy < -6) { d = null; return; } // scrolling up: leave it to the content
-          if (dy < 8) return;
+          if (dy < 0) { d = null; return; } // scrolling up: leave it to the content
           if (d.scroll && d.scroll.scrollTop > 0) { d = null; return; }
           d.on = true;
           d.y0 = y; // start from here, so the sheet does not jump
@@ -633,6 +680,21 @@
       const end = () => {
         if (!d) return;
         const g = d; d = null;
+        if (g.dir === "h") {
+          this._dragJustEnded = true;
+          setTimeout(() => { this._dragJustEnded = false; }, 60);
+          const dx = g.x - g.x0;
+          const speed = Math.abs(dx) / Math.max(1, performance.now() - g.t0);
+          const far = Math.abs(dx) > 60 || (speed > 0.4 && Math.abs(dx) > 30);
+          if (far && this._pane === "history" && this._switchTab(dx < 0 ? 1 : -1)) return;
+          const sc = content();
+          if (sc) {
+            sc.style.transition = "transform .25s cubic-bezier(.32,.72,0,1)";
+            sc.style.transform = "";
+            setTimeout(() => { sc.style.transition = ""; }, 260);
+          }
+          return;
+        }
         if (!g.on) return;
         this._dragJustEnded = true;
         setTimeout(() => { this._dragJustEnded = false; }, 60);
@@ -651,15 +713,15 @@
           setTimeout(() => { if (!sheet.classList.contains("dragout")) sheet.style.transition = ""; }, 320);
         }
       };
-      sheet.addEventListener("touchstart", (e) => { if (e.touches.length === 1) begin(e.touches[0].clientY, e.target); else d = null; }, { passive: true });
-      sheet.addEventListener("touchmove", (e) => { if (e.touches.length === 1) move(e.touches[0].clientY, e); }, { passive: false });
+      sheet.addEventListener("touchstart", (e) => { if (e.touches.length === 1) begin(e.touches[0].clientX, e.touches[0].clientY, e.target, true); else d = null; }, { passive: true });
+      sheet.addEventListener("touchmove", (e) => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
       sheet.addEventListener("touchend", end);
       sheet.addEventListener("touchcancel", end);
       // Mouse: drag the handle or title bar.
       sheet.addEventListener("pointerdown", (e) => {
         if (e.pointerType !== "mouse" || e.button !== 0 || !e.target.closest?.(".sheet-top") || e.target.closest("button")) return;
-        begin(e.clientY, e.target);
-        const mv = (ev) => move(ev.clientY, ev);
+        begin(e.clientX, e.clientY, e.target, false);
+        const mv = (ev) => move(ev.clientX, ev.clientY, ev);
         const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); end(); };
         window.addEventListener("pointermove", mv);
         window.addEventListener("pointerup", up);
@@ -924,7 +986,7 @@
     // Plays a one-off sheet animation class (content stagger or tab cross-fade).
     _animate(cls, ms) {
       clearTimeout(this._introTimer);
-      this._sheet.classList.remove("intro", "swap");
+      this._sheet.classList.remove("intro", "swap", "swipe-next", "swipe-prev");
       void this._sheet.offsetWidth; // restart the animation
       this._sheet.classList.add(cls);
       this._introTimer = setTimeout(() => this._sheet.classList.remove(cls), ms);
@@ -1075,13 +1137,31 @@
 
     _historyBody() { return this._tab === "sleep" ? this._sleepHistory() : this._feedHistory(); }
 
+    // Sleep (left) and Bottles (right): dir 1 moves right, -1 left. Returns false at the edge.
+    _switchTab(dir) {
+      const order = ["sleep", "feed"];
+      const i = order.indexOf(this._tab) + dir;
+      if (i < 0 || i >= order.length) return false;
+      this._tab = order[i];
+      this._renderSheet();
+      this._animate(dir > 0 ? "swipe-next" : "swipe-prev", 320);
+      return true;
+    }
+
+    // Header of the week overview / 7-day chart, with arrows to earlier and later weeks.
+    _weekNav(title, sub, canNext) {
+      return `<div class="wnav"><button type="button" class="round" data-action="week" data-d="-1" aria-label="${esc(t("prevWeek"))}">${icon("left")}</button>
+        <div class="mid"><h3>${esc(title)}</h3>${sub ? `<span>${esc(sub)}</span>` : ""}</div>
+        <button type="button" class="round" data-action="week" data-d="1" aria-label="${esc(t("nextWeek"))}" ${canNext ? "" : "disabled"}>${icon("right")}</button></div>`;
+    }
+
     _sleepHistory() {
       const now = Date.now(), k = this._view, today = dayKey(new Date());
       const segs = segmentsOfDay(this._sleep, k, now);
       const total = minutesIn(this._sleep, dayStart(k), Math.min(dayEnd(k), now), now);
       const hand = k === today ? (now - dayStart(k)) / 3600000 : null;
       const big = dial({ size: 220, segs, hand, track: "var(--be-field)", segColor: "var(--be-sleep)", handColor: "var(--be-ink)", label: t("dialSleep") });
-      const mon = mondayOf(k);
+      const mon = mondayOf(this._wk);
       let weekTotal = 0;
       const rows = Array.from({ length: 7 }, (_, i) => {
         const d = addDays(mon, i);
@@ -1104,7 +1184,7 @@
       }).join("");
       const count = recs.length === 1 ? t("period1") : t("periods", { n: recs.length });
       return `<div class="section"><div class="dialwrap">${big}<div class="dialmid"><span>${esc(t("slept"))}</span><strong>${esc(dur(total))}</strong><span>${esc(count)}</span></div></div></div>
-        <div class="section"><div class="hdr"><h3>${esc(t("week"))}</h3><span>${esc(dur(weekTotal))}</span></div>${rows}</div>
+        <div class="section">${this._weekNav(mon === mondayOf(today) ? t("week") : spanLabel(mon, addDays(mon, 6)), dur(weekTotal), mon < mondayOf(today))}${rows}</div>
         <div class="section list">${items || `<div class="empty">${esc(t("noSleepDay"))}</div>`}
           <button type="button" class="add-row" data-action="add-sleep">${esc(t("addPastSleep"))}</button></div>`;
     }
@@ -1120,7 +1200,8 @@
       const tot = this._feedTotals(k);
       const hand = k === today ? (now - dayStart(k)) / 3600000 : null;
       const big = dial({ size: 220, marks, hand, track: "var(--be-field)", segColor: "var(--be-milk)", handColor: "var(--be-ink)", label: t("dialFeed") });
-      const keys = Array.from({ length: 7 }, (_, i) => addDays(k, i - 6));
+      const end = this._wk;
+      const keys = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
       const vals = keys.map((d) => this._feedTotals(d));
       const ceiling = Math.max(1, ...vals.map((v) => v.total));
       const thisSum = vals.reduce((a, v) => a + v.total, 0);
@@ -1131,10 +1212,21 @@
         const h = Math.round(v.total / ceiling * 104);
         const bh = v.total ? Math.round(h * v.breast / v.total) : 0;
         const lab = d === today ? t("today") : fmt(fromKey(d), { weekday: "short" });
-        return `<div class="b" role="img" aria-label="${esc(t("barAria", { d: lab, b: v.breast, f: v.formula }))}"><span class="stack" style="height:${Math.max(2, h)}px">
+        return `<button type="button" class="b" data-action="pick-bar" data-d="${d}" aria-pressed="${d === this._pick}" aria-label="${esc(t("barAria", { d: lab, t: v.total, b: v.breast, f: v.formula }))}"><span class="stack" style="height:${Math.max(2, h)}px">
           <i style="height:${h - bh}px;background:var(--be-formula)"></i><i style="height:${bh}px;background:var(--be-milk)"></i></span>
-          <span class="lab${d === k ? " today" : ""}">${esc(lab)}</span></div>`;
+          <span class="lab${d === k ? " today" : ""}">${esc(lab)}</span></button>`;
       }).join("");
+      // The tapped bar: that day's total, breast milk and formula.
+      const pi = this._pick ? keys.indexOf(this._pick) : -1;
+      let pick = `<p class="hint">${esc(t("barHint"))}</p>`;
+      if (pi >= 0) {
+        const v = vals[pi], pd = keys[pi];
+        const pl = fmt(fromKey(pd), { weekday: "long", day: "numeric", month: "long" });
+        pick = `<div class="pick"><div class="hdr"><h3>${esc(pd === today ? t("todayLong", { d: pl }) : pl)}</h3><span>${esc(v.count === 1 ? t("bottle1") : t("bottles", { n: v.count }))}</span></div>
+          <div class="totals three"><div class="t-total"><span>${esc(t("total"))}</span><strong>${esc(v.total)} ml</strong></div>
+          <div class="t-milk"><span>${esc(t("breast"))}</span><strong>${esc(v.breast)} ml</strong></div>
+          <div class="t-formula"><span>${esc(t("formula"))}</span><strong>${esc(v.formula)} ml</strong></div></div></div>`;
+      }
       const items = dayEntries.map((e) => {
         const ts = Date.parse(e.timestamp);
         const b = num(e.breast_milk_ml), f = num(e.formula_ml);
@@ -1145,7 +1237,8 @@
       const count = tot.count === 1 ? t("bottle1") : t("bottles", { n: tot.count });
       return `<div class="section"><div class="dialwrap">${big}<div class="dialmid"><span>${esc(k === today ? t("today") : t("total"))}</span><strong>${esc(tot.total)} ml</strong><span>${esc(count)}</span></div></div>
           <div class="totals"><div class="t-milk"><span>${esc(t("breast"))}</span><strong>${esc(tot.breast)} ml</strong></div><div class="t-formula"><span>${esc(t("formula"))}</span><strong>${esc(tot.formula)} ml</strong></div></div></div>
-        <div class="section"><div class="hdr"><h3>${esc(t("last7"))}</h3><span>${esc(cmp)}</span></div><div class="bars">${bars}</div></div>
+        <div class="section">${this._weekNav(end === today ? t("last7") : spanLabel(keys[0], end), [`${thisSum} ml`, cmp].filter(Boolean).join(" · "), end < today)}
+          <div class="bars${pi >= 0 ? " picking" : ""}">${bars}</div>${pick}</div>
         <div class="section list">${items || `<div class="empty">${esc(t("noFeedDay"))}</div>`}</div>`;
     }
 
@@ -1215,7 +1308,7 @@
         case "save-start": return this._saveStart();
         case "open-feed":
           return this._openPane("feed", { breast: 0, formula: 0, when: "now", time: localInput(new Date(Date.now() - 30 * 60000)), note: "", error: "" });
-        case "open-history": this._view = dayKey(new Date()); return this._openPane("history");
+        case "open-history": this._view = this._wk = dayKey(new Date()); this._pick = null; return this._openPane("history");
         case "timeline": return this._toggleTimeline();
         case "close": this._closeSheet(); return;
         case "back": this._form = null; this._pane = "history"; this._renderSheet(); this._animate("swap", 260); return;
@@ -1231,8 +1324,17 @@
         case "when": this._form.when = el.dataset.v; this._renderSheet(); return;
         case "save-feed": return this._saveFeed();
         case "save-sleep": return this._saveSleep();
-        case "tab": if (this._tab !== el.dataset.v) { this._tab = el.dataset.v; this._renderSheet(); this._animate("swap", 260); } return;
-        case "day": { const n = addDays(this._view, Number(el.dataset.d)); if (n <= dayKey(new Date())) { this._view = n; this._renderSheet(); this._animate("swap", 260); } return; }
+        case "tab": if (this._tab !== el.dataset.v) this._switchTab(el.dataset.v === "feed" ? 1 : -1); return;
+        case "day": { const n = addDays(this._view, Number(el.dataset.d)); if (n <= dayKey(new Date())) { this._view = this._wk = n; this._pick = null; this._renderSheet(); this._animate("swap", 260); } return; }
+        // Browse weeks without leaving the chosen day; never past today.
+        case "week": {
+          const today = dayKey(new Date());
+          let n = addDays(this._wk, 7 * Number(el.dataset.d));
+          if (n > today) n = today;
+          if (n !== this._wk) { this._wk = n; this._pick = null; this._renderSheet(); }
+          return;
+        }
+        case "pick-bar": this._pick = this._pick === el.dataset.d ? null : el.dataset.d; this._renderSheet(); return;
         case "edit-feed": {
           const it = this._feeds.find((x) => x.id === el.dataset.id); if (!it) return;
           return this._openPane("edit-feed", { id: it.id, updated_at: it.updated_at, breast: clampMl(it.breast_milk_ml), formula: clampMl(it.formula_ml), time: localInput(new Date(it.timestamp)), note: it.note || "", error: "", confirmDelete: false });

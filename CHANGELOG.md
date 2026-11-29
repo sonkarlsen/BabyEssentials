@@ -2,6 +2,15 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.4.0
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card
+- Tap a bar in the 7-day bottle chart to see that day's total, breast milk and formula below the chart. Tap it again to hide it.
+- Browse earlier weeks with the arrows in the week overview (Sleep) and the 7-day chart (Bottles). The day shown at the top stays the same.
+- In the history, swipe left or right to switch between Sleep and Bottles.
+
 ## 0.3.1
 
 Restart needed: **no** for the card; reload the dashboard. The new name shows under Devices & services after the next restart.

@@ -1,7 +1,7 @@
 """Constants for BabyEssentials."""
 
 DOMAIN = "babyes"
-VERSION = "0.2.2"
+VERSION = "0.5.0"
 
 STORAGE_KEY = "babyes.diary"
 STORAGE_VERSION = 1

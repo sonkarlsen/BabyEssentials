@@ -11,11 +11,14 @@
  *   type: custom:babyes-card
  *   name: Baby   # optional, defaults to the name set in the integration
  *   step: 5      # ml per tap, optional
+ *
+ * The Export tab in the history builds a CSV file in the browser from the
+ * diary the card already has; nothing extra is sent to or stored on the server.
  */
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.4.0";
+  const VERSION = "0.5.0";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -84,6 +87,15 @@
       err_conflict: "Registreringen er endret på en annen enhet. Åpne den på nytt.",
       err_not_ready: "BabyEssentials er ikke satt opp eller laster fortsatt.",
       err_storage_error: "Kunne ikke lagre. Prøv igjen.",
+      tabExport: "Eksport", expWhat: "Hva vil du eksportere?", expFeed: "Flaske", expBoth: "Flaske og søvn", expSleep: "Søvn",
+      expPeriod: "Periode", exp7: "7 dager", exp30: "30 dager", expAll: "Alt", expFrom: "Fra og med", expTo: "Til og med",
+      expContains: "Eksporten inneholder {x}.", expEmpty: "Ingen registreringer i denne perioden.", expAnd: " og ",
+      sleep1: "1 søvnperiode", sleeps: "{n} søvnperioder",
+      expBadRange: "Velg en fra-dato som er før eller lik til-datoen.", expDownload: "Last ned CSV", expCopy: "Kopier som tekst",
+      expSaved: "CSV-filen er laget.", expCopied: "Kopiert. Lim inn der du vil.", expCopyFail: "Kunne ikke kopiere. Bruk «Last ned CSV».",
+      expHint: "Tider er lokal tid. Søvn som krysser midnatt tas med når den overlapper perioden.",
+      csvType: "Type", csvDate: "Dato", csvStart: "Start", csvEnd: "Slutt", csvDur: "Varighet (min)",
+      csvBreast: "Brystmelk (ml)", csvFormula: "MME (ml)", csvTotal: "Totalt (ml)", csvNote: "Notat", csvSleep: "Søvn", csvBottle: "Flaske",
     },
     en: {
       asleep: "{name} is asleep", awake: "{name} is awake", since: "since {t}", loading: "Loading …",
@@ -149,6 +161,15 @@
       err_conflict: "The entry was changed on another device. Open it again.",
       err_not_ready: "BabyEssentials is not set up or still loading.",
       err_storage_error: "Could not save. Try again.",
+      tabExport: "Export", expWhat: "What do you want to export?", expFeed: "Bottles", expBoth: "Bottles and sleep", expSleep: "Sleep",
+      expPeriod: "Period", exp7: "7 days", exp30: "30 days", expAll: "All", expFrom: "From", expTo: "To (inclusive)",
+      expContains: "The export contains {x}.", expEmpty: "No entries in this period.", expAnd: " and ",
+      sleep1: "1 sleep period", sleeps: "{n} sleep periods",
+      expBadRange: "Choose a start date on or before the end date.", expDownload: "Download CSV", expCopy: "Copy as text",
+      expSaved: "The CSV file is ready.", expCopied: "Copied. Paste it wherever you like.", expCopyFail: "Could not copy. Use \"Download CSV\".",
+      expHint: "Times are local time. Sleep that crosses midnight is included when it overlaps the period.",
+      csvType: "Type", csvDate: "Date", csvStart: "Start", csvEnd: "End", csvDur: "Duration (min)",
+      csvBreast: "Breast milk (ml)", csvFormula: "Formula (ml)", csvTotal: "Total (ml)", csvNote: "Note", csvSleep: "Sleep", csvBottle: "Bottle",
     },
   };
   let LANG = "nb", LOCALE = "nb-NO", H12 = false;
@@ -200,6 +221,17 @@
     try { return new Intl.DateTimeFormat(LOCALE, o).formatRange(fromKey(a), fromKey(b)); }
     catch (_) { return `${fmt(fromKey(a), o)} – ${fmt(fromKey(b), o)}`; }
   };
+
+  // "2026-12-10 21:45" in local time, for the CSV export (sorts and parses everywhere).
+  const stamp = (ms) => { const d = new Date(ms); return `${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const isDay = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k || ""));
+  // One CSV cell: quoted when needed; a leading = + - @ is neutralised so a note never runs as a spreadsheet formula.
+  const cell = (v, sep) => {
+    let s = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+$/.test(s)) s = `'${s}`;
+    return /["\r\n]/.test(s) || s.includes(sep) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const TABS = ["sleep", "feed", "export"];
 
   const range = (r, now) => [Date.parse(r.start), r.end ? Date.parse(r.end) : now];
   const minutesIn = (records, a, b, now) => {
@@ -477,6 +509,8 @@
   .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:999px;background:var(--be-field)}
   .seg button{min-height:42px;border:0;border-radius:999px;background:transparent;color:var(--be-muted);font-size:15px;font-weight:600}
   .seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--be-section);color:var(--be-ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seg.small button{min-height:46px;padding:4px 6px;font-size:14px;line-height:1.15}
   .seg.inline{display:inline-grid;grid-template-columns:auto auto}
   .seg.inline button{padding:0 16px}
   .nav{display:flex;align-items:center;justify-content:space-between}
@@ -551,6 +585,12 @@
   .item .dur{font-size:16px;font-weight:600}
   .item .ico{color:var(--be-muted)}
   .add-row{width:100%;min-height:52px;border:0;border-top:1px solid var(--be-line);background:transparent;color:var(--be-sleep-ink);font-size:15px;font-weight:600}
+  .exp h3{margin:0;font-size:16px;font-weight:700}
+  .exp .dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .exp .dates input{min-width:0;padding:10px}
+  .exp .sum{margin:0;font-size:15px;color:var(--be-ink)}
+  .exp .ok{padding:12px 14px;border-radius:14px;background:var(--be-ok);color:var(--be-ok-ink);font-size:14px;font-weight:600}
+  .exp .btns{display:flex;flex-direction:column;gap:8px}
   .empty{padding:18px 4px;text-align:center;font-size:14px;color:var(--be-muted)}
   /* motion: the sheet slides up, its content rises in a short stagger, and it slides down when closed */
   @keyframes be-pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -600,6 +640,7 @@
       this._view = dayKey(new Date());
       this._wk = this._view;   // the day the week overview / 7-day chart is anchored to
       this._pick = null;       // the bottle bar tapped in the 7-day chart
+      this._exp = null;        // export choices: { kind, from, to, msg, err }
       this._unsub = null;
       this._started = false;
       this._gen = 0;
@@ -660,7 +701,8 @@
         if (d.dir === "h") {
           // The content follows the finger a little; less when there is no tab on that side.
           const sc = content();
-          const can = dx < 0 ? this._tab === "sleep" : this._tab === "feed";
+          const ti = TABS.indexOf(this._tab);
+          const can = dx < 0 ? ti < TABS.length - 1 : ti > 0;
           if (sc) { sc.style.transition = "none"; sc.style.transform = `translateX(${(dx * (can ? 0.35 : 0.1)).toFixed(1)}px)`; }
           if (ev.cancelable) ev.preventDefault(); // keep the content from scrolling while swiping sideways
           return;
@@ -797,7 +839,7 @@
       if (this._hass && localeKey(this._hass) !== this._localeKey) { this._localeKey = localeKey(this._hass); pickLang(this._hass); }
       this._applyFeedColour();
       this._start();
-      if (!this._tick) this._tick = setInterval(() => { this._renderCard(); if (this._pane === "history") this._renderSheet(); }, 30000);
+      if (!this._tick) this._tick = setInterval(() => { this._renderCard(); if (this._pane === "history" && this._tab !== "export") this._renderSheet(); }, 30000);
       this._renderCard();
     }
     disconnectedCallback() {
@@ -831,7 +873,8 @@
         this._loadErr = code === "unknown_command" || code === "not_ready" ? t("notSetup") : errText(e);
       }
       this._renderCard();
-      if (this._pane === "history") this._renderSheet();
+      // On the Export tab only the summary is refreshed, so a date being typed keeps its focus.
+      if (this._pane === "history") { if (this._tab === "export") this._syncExport(); else this._renderSheet(); }
     }
     async _start() {
       // Start once per connection; hass updates arrive constantly and must not re-fetch.
@@ -1127,22 +1170,27 @@
       const k = this._view;
       const long = fmt(fromKey(k), { weekday: "long", day: "numeric", month: "long" });
       const label = k === today ? t("todayLong", { d: long }) : long;
-      return `<div class="seg" role="tablist" aria-label="${esc(t("history"))}">
+      const tabs = `<div class="seg three" role="tablist" aria-label="${esc(t("history"))}">
           <button type="button" role="tab" data-action="tab" data-v="sleep" aria-selected="${this._tab === "sleep"}">${esc(t("tabSleep"))}</button>
-          <button type="button" role="tab" data-action="tab" data-v="feed" aria-selected="${this._tab === "feed"}">${esc(t("tabFeed"))}</button></div>
+          <button type="button" role="tab" data-action="tab" data-v="feed" aria-selected="${this._tab === "feed"}">${esc(t("tabFeed"))}</button>
+          <button type="button" role="tab" data-action="tab" data-v="export" aria-selected="${this._tab === "export"}">${esc(t("tabExport"))}</button></div>`;
+      if (this._tab === "export") return tabs;
+      return `${tabs}
         <div class="nav"><button type="button" class="round" data-action="day" data-d="-1" aria-label="${esc(t("prevDay"))}">${icon("left")}</button>
           <strong>${esc(label)}</strong>
           <button type="button" class="round" data-action="day" data-d="1" aria-label="${esc(t("nextDay"))}" ${k >= today ? "disabled" : ""}>${icon("right")}</button></div>`;
     }
 
-    _historyBody() { return this._tab === "sleep" ? this._sleepHistory() : this._feedHistory(); }
+    _historyBody() {
+      if (this._tab === "export") return this._exportBody();
+      return this._tab === "sleep" ? this._sleepHistory() : this._feedHistory();
+    }
 
-    // Sleep (left) and Bottles (right): dir 1 moves right, -1 left. Returns false at the edge.
+    // Sleep, Bottles, Export from left to right: dir 1 moves right, -1 left. Returns false at the edge.
     _switchTab(dir) {
-      const order = ["sleep", "feed"];
-      const i = order.indexOf(this._tab) + dir;
-      if (i < 0 || i >= order.length) return false;
-      this._tab = order[i];
+      const i = TABS.indexOf(this._tab) + dir;
+      if (i < 0 || i >= TABS.length) return false;
+      this._tab = TABS[i];
       this._renderSheet();
       this._animate(dir > 0 ? "swipe-next" : "swipe-prev", 320);
       return true;
@@ -1242,9 +1290,146 @@
         <div class="section list">${items || `<div class="empty">${esc(t("noFeedDay"))}</div>`}</div>`;
     }
 
+    /* ---------- export ---------- */
+    // The first day with any entry, for the "All" choice.
+    _firstDay() {
+      let first = null;
+      for (const r of this._sleep) { const v = Date.parse(r.start); if (Number.isFinite(v) && (first === null || v < first)) first = v; }
+      for (const e of this._feeds) { const v = Date.parse(e.timestamp); if (Number.isFinite(v) && (first === null || v < first)) first = v; }
+      return dayKey(first === null ? new Date() : new Date(first));
+    }
+    // The entries in the chosen period, or null when the dates are not valid.
+    _exportPick() {
+      const ex = this._exp;
+      if (!isDay(ex.from) || !isDay(ex.to) || ex.from > ex.to) return null;
+      const a = dayStart(ex.from), b = dayEnd(ex.to), now = Date.now();
+      const sleep = ex.kind === "feed" ? [] : this._sleep.filter((r) => { const [f, to] = range(r, now); return f < b && to > a; });
+      const feeds = ex.kind === "sleep" ? [] : this._feeds.filter((e) => e.local_date >= ex.from && e.local_date <= ex.to);
+      return { sleep, feeds };
+    }
+    _exportCsv() {
+      const pick = this._exportPick();
+      if (!pick) return "";
+      // Semicolon in Norwegian so Excel opens it in columns; comma otherwise.
+      const sep = LANG === "nb" ? ";" : ",";
+      const rows = [];
+      for (const r of pick.sleep) {
+        const s = Date.parse(r.start), e = r.end ? Date.parse(r.end) : null;
+        rows.push([s, [t("csvSleep"), dayKey(new Date(s)), stamp(s), e === null ? "" : stamp(e), e === null ? "" : Math.round((e - s) / 60000), "", "", "", r.note || ""]]);
+      }
+      for (const f of pick.feeds) {
+        const s = Date.parse(f.timestamp), b = num(f.breast_milk_ml), m = num(f.formula_ml);
+        rows.push([s, [t("csvBottle"), f.local_date || dayKey(new Date(s)), stamp(s), "", "", b, m, b + m, f.note || ""]]);
+      }
+      rows.sort((x, y) => x[0] - y[0]);
+      const head = ["csvType", "csvDate", "csvStart", "csvEnd", "csvDur", "csvBreast", "csvFormula", "csvTotal", "csvNote"].map((k) => t(k));
+      return [head, ...rows.map((r) => r[1])].map((r) => r.map((v) => cell(v, sep)).join(sep)).join("\r\n") + "\r\n";
+    }
+    _exportLive() {
+      const ex = this._exp, pick = this._exportPick();
+      let sum, can = false;
+      if (!pick) sum = `<div class="error" role="alert">${esc(t("expBadRange"))}</div>`;
+      else {
+        const parts = [];
+        if (ex.kind !== "feed") parts.push(pick.sleep.length === 1 ? t("sleep1") : t("sleeps", { n: pick.sleep.length }));
+        if (ex.kind !== "sleep") parts.push(pick.feeds.length === 1 ? t("bottle1") : t("bottles", { n: pick.feeds.length }));
+        can = pick.sleep.length + pick.feeds.length > 0;
+        sum = `<p class="sum">${esc(can ? t("expContains", { x: parts.join(t("expAnd")) }) : t("expEmpty"))}</p>`;
+      }
+      const msg = ex.msg ? `<div class="${ex.err ? "error" : "ok"}" role="status">${esc(ex.msg)}</div>` : "";
+      return `${sum}${msg}<div class="btns">
+        <button type="button" class="save" data-action="exp-download" ${can ? "" : "disabled"}>${esc(t("expDownload"))}</button>
+        <button type="button" class="ghost" data-action="exp-copy" ${can ? "" : "disabled"}>${esc(t("expCopy"))}</button></div>`;
+    }
+    _exportBody() {
+      const today = dayKey(new Date());
+      if (!this._exp) this._exp = { kind: "both", from: addDays(today, -6), to: today, msg: "", err: false };
+      const ex = this._exp;
+      const kinds = [["feed", "expFeed"], ["both", "expBoth"], ["sleep", "expSleep"]].map(([v, k]) =>
+        `<button type="button" data-action="exp-kind" data-v="${v}" aria-pressed="${ex.kind === v}">${esc(t(k))}</button>`).join("");
+      const presets = [["7", "exp7"], ["30", "exp30"], ["all", "expAll"]].map(([v, k]) => {
+        const on = ex.to === today && ex.from === (v === "all" ? this._firstDay() : addDays(today, 1 - Number(v)));
+        return `<button type="button" class="chip" data-action="exp-range" data-v="${v}" aria-pressed="${on}">${esc(t(k))}</button>`;
+      }).join("");
+      return `<div class="section exp"><h3>${esc(t("expWhat"))}</h3>
+          <div class="seg three small" role="group" aria-label="${esc(t("expWhat"))}">${kinds}</div></div>
+        <div class="section exp"><h3>${esc(t("expPeriod"))}</h3>
+          <div class="chips">${presets}</div>
+          <div class="dates"><label class="field">${esc(t("expFrom"))}<input type="date" data-exp="from" value="${esc(ex.from)}" max="${esc(today)}"></label>
+            <label class="field">${esc(t("expTo"))}<input type="date" data-exp="to" value="${esc(ex.to)}" max="${esc(today)}"></label></div>
+          <p class="hint" style="text-align:left">${esc(t("expHint"))}</p></div>
+        <div class="section exp" id="exp-live">${this._exportLive()}</div>`;
+    }
+    // Updates the summary, buttons and quick choices in place, without touching the date fields.
+    _syncExport() {
+      const live = this._sheet.querySelector("#exp-live");
+      if (!live || !this._exp) return;
+      live.innerHTML = this._exportLive();
+      const today = dayKey(new Date());
+      this._sheet.querySelectorAll("[data-action=exp-range]").forEach((b) => {
+        const v = b.dataset.v;
+        b.setAttribute("aria-pressed", String(this._exp.to === today && this._exp.from === (v === "all" ? this._firstDay() : addDays(today, 1 - Number(v)))));
+      });
+    }
+    _exportName() { const ex = this._exp; return `babyessentials-${ex.kind}-${ex.from}_${ex.to}.csv`; }
+    _exportDone(text, err = false) {
+      if (!this._exp) return;
+      this._exp.msg = text; this._exp.err = err;
+      this._syncExport();
+    }
+    async _exportDownload() {
+      const csv = this._exportCsv();
+      if (!csv) return;
+      const name = this._exportName();
+      // BOM so Excel reads æ, ø and å correctly.
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+      // On phones the share sheet works where downloads often do not (Save to Files, or send it on).
+      try {
+        const file = new File([blob], name, { type: "text/csv" });
+        if (window.matchMedia?.("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: name });
+          this._exportDone(t("expSaved"));
+          return;
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return; // the user closed the share sheet
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.style.display = "none";
+      this._sheet.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      this._exportDone(t("expSaved"));
+    }
+    async _exportCopy() {
+      const csv = this._exportCsv();
+      if (!csv) return;
+      let ok = false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(csv); ok = true; } } catch (_) { /* fall back below */ }
+      if (!ok) {
+        // Plain http has no clipboard API: copy from a hidden field inside the open dialog.
+        const ta = document.createElement("textarea");
+        ta.value = csv; ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+        this._sheet.appendChild(ta);
+        ta.select();
+        try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+        ta.remove();
+      }
+      this._exportDone(ok ? t("expCopied") : t("expCopyFail"), !ok);
+    }
+
     /* ---------- events ---------- */
     _onInput(e) {
       const el = e.target;
+      if (el.dataset?.exp && this._exp) {
+        this._exp[el.dataset.exp] = el.value;
+        this._exp.msg = "";
+        this._syncExport();
+        return;
+      }
       if (!this._form) return;
       if (el.dataset?.ml) {
         // Typed amount: digits only, 0–1000 ml. Update the save button in place so the field keeps focus.
@@ -1324,7 +1509,20 @@
         case "when": this._form.when = el.dataset.v; this._renderSheet(); return;
         case "save-feed": return this._saveFeed();
         case "save-sleep": return this._saveSleep();
-        case "tab": if (this._tab !== el.dataset.v) this._switchTab(el.dataset.v === "feed" ? 1 : -1); return;
+        case "tab": {
+          const to = TABS.indexOf(el.dataset.v), from = TABS.indexOf(this._tab);
+          if (to >= 0 && to !== from) { this._tab = TABS[to]; this._renderSheet(); this._animate(to > from ? "swipe-next" : "swipe-prev", 320); }
+          return;
+        }
+        case "exp-kind": this._exp.kind = el.dataset.v; this._exp.msg = ""; this._renderSheet(); return;
+        case "exp-range": {
+          const today = dayKey(new Date()), v = el.dataset.v;
+          this._exp.to = today;
+          this._exp.from = v === "all" ? this._firstDay() : addDays(today, 1 - Number(v));
+          this._exp.msg = ""; this._renderSheet(); return;
+        }
+        case "exp-download": return this._exportDownload();
+        case "exp-copy": return this._exportCopy();
         case "day": { const n = addDays(this._view, Number(el.dataset.d)); if (n <= dayKey(new Date())) { this._view = this._wk = n; this._pick = null; this._renderSheet(); this._animate("swap", 260); } return; }
         // Browse weeks without leaving the chosen day; never past today.
         case "week": {

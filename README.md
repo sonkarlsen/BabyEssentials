@@ -8,6 +8,7 @@ English and Norwegian (bokmål). [Norsk nedenfor](#norsk).
 - Start and stop sleep, register bottles (breast milk and formula), edit and delete entries. Tap an amount to type it, and change the start of a sleep you started late straight from the message after **Start sleep**.
 - The card shows how long the baby has slept or been awake, today's sleep and bottles, and an optional 24-hour timeline of sleep and bottles ("Show timeline").
 - History with a 24-hour dial, week overview and 7-day charts. Browse earlier weeks, tap a bar to see that day's breast milk and formula, and swipe to switch between Sleep and Bottles.
+- Export sleep, bottles or both for any period to a CSV file, or copy it as text, from the Export tab in the history.
 - Follows your Home Assistant profile: language, 12/24-hour clock, and the colours of your theme (light and dark).
 - Entities and services for automations.
 - Everything is stored locally in Home Assistant (`/config/.storage/babyes.diary`) and included in backups. Nothing is sent anywhere.
@@ -66,6 +67,7 @@ En lokal dagbok for søvn og flasker i Home Assistant, med eget dashbordkort.
 - Start og stopp søvn, registrer flasker (brystmelk og MME), rediger og slett. Trykk på en mengde for å skrive den inn, og endre starttiden på en søvn du startet for sent rett fra meldingen etter **Start søvn**.
 - Kortet viser hvor lenge babyen har sovet eller vært våken, dagens søvn og flasker, og en tidslinje for døgnet som du kan vise eller skjule («Vis tidslinje»).
 - Historikk med døgnur, ukeoversikt og grafer for de siste 7 dagene. Bla tilbake til tidligere uker, trykk på en søyle for å se brystmelk og MME den dagen, og sveip for å bytte mellom Søvn og Flaske.
+- Eksporter søvn, flasker eller begge for en valgfri periode til en CSV-fil, eller kopier som tekst, fra fanen Eksport i historikken.
 - Følger profilen din i Home Assistant: språk, 12/24-timersklokke og fargene i temaet ditt (lyst og mørkt).
 - Entiteter og tjenester til automasjoner.
 - Alt lagres lokalt i Home Assistant (`/config/.storage/babyes.diary`) og er med i sikkerhetskopiene. Ingenting sendes noe sted.

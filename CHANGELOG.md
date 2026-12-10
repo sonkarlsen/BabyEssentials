@@ -2,6 +2,16 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.5.0
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card
+- New **Export** tab in the history, to the right of Bottles (swipe or tap to get there). Choose Bottles, Bottles and sleep, or Sleep, and a period: 7 days, 30 days, All, or your own from and to dates.
+- **Download CSV** saves a spreadsheet file with one row per sleep or bottle: type, date, start, end, duration, breast milk, formula, total and note, in local time. On a phone it opens the share sheet, so you can save it to Files or send it straight on.
+- **Copy as text** copies the same rows, ready to paste into a message or another app.
+- The file is made in the browser from the diary the card already has. Nothing new is stored or sent anywhere.
+
 ## 0.4.0
 
 Restart needed: **no**. Reload the dashboard.

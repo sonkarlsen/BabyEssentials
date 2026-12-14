@@ -2,6 +2,15 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.6.0
+
+Restart needed: **yes**, once, to add the new entities.
+
+### Phone widgets
+- New **Sleep** switch: turn it on to start sleep and off to stop it. Use it in a companion app widget, a dashboard button or with voice. Tapping it twice or from a widget that is a little out of date never gives an error.
+- New **Status** sensor: "Asleep 1 h 20 min (since 21:44)" or "Awake 45 min (since 07:58)", in Norwegian or English after your Home Assistant language. The switch has the same text in its `status` attribute, so an Android entity widget can show the status and toggle sleep in one tap.
+- The clock time in the status stays correct even when a phone widget has not refreshed for a while.
+
 ## 0.5.0
 
 Restart needed: **no**. Reload the dashboard.

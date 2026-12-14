@@ -36,6 +36,8 @@ Updates show up in HACS. Updates that only change the card take effect when you 
 | Entity | Description |
 |---|---|
 | `binary_sensor.<name>_sleeping` | On while asleep |
+| `switch.<name>_sleep` | Sleep: turn on to start, off to stop. For phone widgets and voice. Attribute `status` |
+| Status | "Asleep 1 h 20 min (since 21:44)" or "Awake 45 min (since 07:58)", for phone widgets |
 | Sleep today / this week | Minutes |
 | Asleep for / awake for | Minutes, current period |
 | Last bottle | Time of the last bottle, amounts as attributes |
@@ -43,6 +45,15 @@ Updates show up in HACS. Updates that only change the card take effect when you 
 | Number of bottles today / this week | Count |
 
 Entity ids depend on the name you choose and your language.
+
+## Phone widgets
+
+The Status sensor and the Sleep switch are made for the Home Assistant companion app's home-screen widgets:
+
+- **iPhone:** add a **Custom widget** with the Sleep switch and the Status sensor. Tap the switch's icon to start or stop sleep.
+- **Android:** add an **Entity widget** for the Sleep switch, show the attribute `status`, and set the tap action to **Toggle**. One widget shows the status and starts or stops sleep.
+
+Widgets refresh only every so often, so the status includes the clock time ("since 21:44"), which stays correct between refreshes.
 
 ## Services
 

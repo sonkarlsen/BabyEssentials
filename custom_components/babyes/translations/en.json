@@ -40,7 +40,11 @@
       "feed_today_formula": { "name": "Formula today" },
       "feeds_today": { "name": "Number of bottles today" },
       "feed_week": { "name": "Bottles this week" },
-      "feeds_week": { "name": "Number of bottles this week" }
+      "feeds_week": { "name": "Number of bottles this week" },
+      "status": { "name": "Status" }
+    },
+    "switch": {
+      "sleep": { "name": "Sleep" }
     }
   },
   "services": {

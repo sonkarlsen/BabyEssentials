@@ -40,7 +40,11 @@
       "feed_today_formula": { "name": "MME i dag" },
       "feeds_today": { "name": "Antall flasker i dag" },
       "feed_week": { "name": "Flaske denne uken" },
-      "feeds_week": { "name": "Antall flasker denne uken" }
+      "feeds_week": { "name": "Antall flasker denne uken" },
+      "status": { "name": "Status" }
+    },
+    "switch": {
+      "sleep": { "name": "Søvn" }
     }
   },
   "services": {

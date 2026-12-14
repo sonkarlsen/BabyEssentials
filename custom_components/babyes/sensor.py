@@ -15,6 +15,7 @@ from homeassistant.const import UnitOfTime, UnitOfVolume
 
 from .entity import BabyEssentialsEntity
 from .runtime import get_runtime
+from .status import lang_of, status
 from .store import Diary, parse, utcnow
 
 
@@ -77,7 +78,24 @@ SPECS = (
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     runtime = get_runtime(hass)
-    async_add_entities([BabyEssentialsSensor(runtime, spec) for spec in SPECS])
+    async_add_entities([*(BabyEssentialsSensor(runtime, spec) for spec in SPECS), StatusSensor(runtime, "status")])
+
+
+class StatusSensor(BabyEssentialsEntity, SensorEntity):
+    """ "Sover 1 t 20 min (fra 21:44)" / "Våken 45 min (fra 07:58)", for phone widgets."""
+
+    @property
+    def native_value(self):
+        return status(self._diary, lang_of(self.hass))["text"]
+
+    @property
+    def icon(self) -> str:
+        return "mdi:sleep" if self._diary.ongoing() else "mdi:weather-sunny"
+
+    @property
+    def extra_state_attributes(self):
+        s = status(self._diary, lang_of(self.hass))
+        return {"asleep": s["asleep"], "since": s["since"], "minutes": s["minutes"], "duration": s["duration"]}
 
 
 class BabyEssentialsSensor(BabyEssentialsEntity, SensorEntity):

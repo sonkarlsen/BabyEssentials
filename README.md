@@ -55,6 +55,14 @@ The Status sensor and the Sleep switch are made for the Home Assistant companion
 
 Widgets refresh only every so often, so the status includes the clock time ("since 21:44"), which stays correct between refreshes.
 
+### Ready-made iPhone widget (Scriptable)
+
+[`extras/scriptable/BabyEssentials.js`](extras/scriptable/BabyEssentials.js) is a widget for the free [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) app: asleep or awake, a live timer and the clock time, in light and dark mode, for the home screen and the lock screen. Tap it to start sleep, or to stop it after a confirmation.
+
+1. In Scriptable, create a new script named **BabyEssentials** and paste in the file.
+2. Run it once. Enter your Home Assistant address and a long-lived access token (Profile → Security). They are kept in the iOS Keychain.
+3. Add a Scriptable widget, edit it and choose the script.
+
 ## Services
 
 - `babyes.start_sleep` (optional `start`)

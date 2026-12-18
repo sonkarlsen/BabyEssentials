@@ -1,7 +1,7 @@
 """Constants for BabyEssentials."""
 
 DOMAIN = "babyes"
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 
 STORAGE_KEY = "babyes.diary"
 STORAGE_VERSION = 1
@@ -18,7 +18,7 @@ DEFAULT_NAME = "Baby"
 CONF_BEDTIME = "bedtime"
 DEFAULT_BEDTIME = "21:00"
 CONF_BIRTH_DATE = "birth_date"
-CONF_GRADUAL = "gradual"
+CONF_GRADUAL = "gradual_bedtime"  # was "gradual" (on by default) in 0.7.0; a new key so it starts off
 
 FRONTEND_URL = "/babyes_frontend"
 CARD_FILE = "babyes-card.js"

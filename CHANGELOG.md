@@ -2,6 +2,16 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.7.2
+
+Restart needed: **yes**.
+
+### Sleep plan
+- **Bedtime stays at the target.** Night sleep is now recognised even when the first stretch is short and she wakes once or twice (awake no more than 75 minutes at a time). Before, one such night could be read as a late nap and a bedtime after midnight.
+- **Gradual bedtime is now off by default** and moves from the usual bedtime of the last 7 days, not from one night. The setting has a new name, so it starts off for everyone; turn it on under **Configure** if you want it.
+- **One long nap:** when the baby usually has one long nap a day (75 minutes or more on at least half the days), the plan keeps it: one long nap near midday and short naps for the rest. A long nap already taken today counts, and an ongoing midday nap is expected to last as long as usual.
+- Very short sleeps (under 15 minutes, a doze in the pram) no longer pull the planned nap length down.
+
 ## 0.7.1
 
 Restart needed: **no**. Reload the dashboard.

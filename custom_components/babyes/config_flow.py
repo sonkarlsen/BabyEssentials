@@ -26,7 +26,7 @@ class BabyEssentialsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is not None:
             name = _name(user_input.get(CONF_NAME))
-            options = {CONF_NAME: name, CONF_BEDTIME: DEFAULT_BEDTIME, CONF_GRADUAL: True}
+            options = {CONF_NAME: name, CONF_BEDTIME: DEFAULT_BEDTIME, CONF_GRADUAL: False}
             if birth := parse_date(user_input.get(CONF_BIRTH_DATE)):
                 options[CONF_BIRTH_DATE] = birth.isoformat()
             return self.async_create_entry(title=name, data={CONF_NAME: name}, options=options)
@@ -47,7 +47,7 @@ class BabyEssentialsOptionsFlow(config_entries.OptionsFlow):
             name = _name(user_input.get(CONF_NAME))
             bedtime = parse_clock(user_input.get(CONF_BEDTIME), parse_clock(DEFAULT_BEDTIME)).strftime("%H:%M")
             self.hass.config_entries.async_update_entry(self.config_entry, title=name)
-            data = {CONF_NAME: name, CONF_BEDTIME: bedtime, CONF_GRADUAL: bool(user_input.get(CONF_GRADUAL, True))}
+            data = {CONF_NAME: name, CONF_BEDTIME: bedtime, CONF_GRADUAL: bool(user_input.get(CONF_GRADUAL, False))}
             if birth := parse_date(user_input.get(CONF_BIRTH_DATE)):
                 data[CONF_BIRTH_DATE] = birth.isoformat()
             return self.async_create_entry(data=data)
@@ -57,6 +57,6 @@ class BabyEssentialsOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=vol.Schema({
             vol.Required(CONF_NAME, default=current): str,
             vol.Required(CONF_BEDTIME, default=bedtime): TimeSelector(),
-            vol.Required(CONF_GRADUAL, default=options.get(CONF_GRADUAL, True)): bool,
+            vol.Required(CONF_GRADUAL, default=options.get(CONF_GRADUAL, False)): bool,
             vol.Optional(CONF_BIRTH_DATE, description={"suggested_value": options.get(CONF_BIRTH_DATE)}): DateSelector(),
         }))

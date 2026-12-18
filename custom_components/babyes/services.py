@@ -59,6 +59,18 @@ def async_register_services(hass: HomeAssistant) -> None:
         bedtime = call.data.get("bedtime")
         return sleep_plan(get_runtime(hass), bedtime.strftime("%H:%M") if bedtime else None)
 
+    async def set_sleep_plan(call: ServiceCall):
+        try:
+            await _diary(hass).set_recommendation(call.data.get("days", []), call.data.get("note", ""),
+                                                  call.data.get("source", ""))
+        except DiaryError as err:
+            raise _fail(err) from err
+
+    hass.services.async_register(DOMAIN, "set_sleep_plan", set_sleep_plan, vol.Schema({
+        vol.Required("days"): list,
+        vol.Optional("note", default=""): str,
+        vol.Optional("source", default=""): str,
+    }))
     hass.services.async_register(DOMAIN, "get_sleep_plan", get_sleep_plan,
                                  vol.Schema({vol.Optional("bedtime"): cv.time}),
                                  supports_response=SupportsResponse.ONLY)

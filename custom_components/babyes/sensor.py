@@ -127,8 +127,9 @@ class SleepPlanSensor(BabyEssentialsEntity, SensorEntity):
     def extra_state_attributes(self):
         plan = self._current()
         if not plan.get("ready"):
-            return plan
-        return {"next_kind": plan["next"]["kind"], "next_clock": plan["next"]["clock"], **plan}
+            return {**plan, "recommendation": self._diary.recommendation}
+        return {"next_kind": plan["next"]["kind"], "next_clock": plan["next"]["clock"], **plan,
+                "recommendation": self._diary.recommendation}
 
 
 class StatusSensor(BabyEssentialsEntity, SensorEntity):

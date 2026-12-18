@@ -26,6 +26,7 @@ The dashboard card is served by the integration, so no dashboard resource is nee
 ```yaml
 type: custom:babyes-card
 step: 5        # ml per tap (optional)
+sleep_plan: true  # show the sleep plan (optional, off by default)
 name: Baby     # optional, overrides the name from the integration
 ```
 
@@ -71,6 +72,10 @@ The **Sleep plan** sensor suggests when to nap and for how long, so night sleep 
 - Attributes: `next_kind`, `next_clock`, `days` (per day: `wake`, `naps` with `start_clock`, `end_clock`, `minutes`, `status` done/ongoing/planned, `wake_windows`, `bedtime`), `typical`, `advice`, `history` (the 7 days it is based on).
 - `babyes.get_sleep_plan` returns the same plan, optionally for another `bedtime`.
 
+Add the baby's birth date under **Configure** to keep the plan inside the usual ranges for the age (wake windows from the Cleveland Clinic, naps and day sleep from Huckleberry's sleep chart, total sleep from the American Academy of Sleep Medicine). The `age` and `advice` attributes show the ranges and when the baby's own pattern is outside them.
+
+`babyes.set_sleep_plan` stores a recommended plan in the diary (`days` with `naps` [`start`, `end`] and `bedtime`, plus `note` and `source`), for example from an assistant that reads the sensor through Home Assistant's MCP server. It shows in the `recommendation` attribute and on the card. Show the plan on the card with **Show sleep plan** in the card's settings (`sleep_plan: true`); it is off by default.
+
 It needs at least 3 complete days in the diary. It is a suggestion drawn from your baby's own pattern, not medical advice.
 
 ## Services
@@ -79,6 +84,7 @@ It needs at least 3 complete days in the diary. It is a suggestion drawn from yo
 - `babyes.stop_sleep`
 - `babyes.add_feed` (`breast_milk_ml`, `formula_ml`, optional `timestamp`, `note`)
 - `babyes.get_sleep_plan` (optional `bedtime`), returns the sleep plan
+- `babyes.set_sleep_plan` (`days`, optional `note`, `source`), stores a recommended plan
 
 ## Theming, language and clock
 
@@ -123,7 +129,7 @@ Oppdateringer vises i HACS. Oppdateringer som bare endrer kortet, får du ved å
 
 Sensoren **Søvnplan** foreslår når babyen bør sove og hvor lenge, så nattesøvnen starter ved ønsket leggetid (21:00 som standard, endres under **Konfigurer** på integrasjonen). Den bruker de siste 7 hele dagene i dagboka: vanlig tid for å våkne, antall lurer, lengden på lurene og våkenvinduene. Lurene fordeles så våkenvinduene blir lengre utover dagen, slik de pleier, og det siste slutter ved leggetid. Planen gjelder i dag og i morgen og flytter seg når du starter eller stopper en søvn.
 
-Tilstanden er når neste søvn bør starte (lur eller leggetid). Hele planen ligger i attributtene, og `babyes.get_sleep_plan` gir den samme planen. Planen trenger minst 3 hele dager i dagboka. Den er et forslag ut fra babyens eget mønster, ikke medisinske råd.
+Tilstanden er når neste søvn bør starte (lur eller leggetid). Hele planen ligger i attributtene, og `babyes.get_sleep_plan` gir den samme planen. Legg inn fødselsdatoen under **Konfigurer**, så holder planen seg innenfor det som er vanlig for alderen. Med `babyes.set_sleep_plan` kan en assistent, for eksempel via Home Assistants MCP-server, lagre en anbefalt plan som vises på kortet. Slå på **Vis søvnplan** i kortets innstillinger for å se planen på kortet. Planen trenger minst 3 hele dager i dagboka. Den er et forslag ut fra babyens eget mønster, ikke medisinske råd.
 
 ### Tema, språk og klokke
 

@@ -8,10 +8,10 @@ except ImportError:
 
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers.selector import TimeSelector
+from homeassistant.helpers.selector import DateSelector, TimeSelector
 
-from .const import CONF_BEDTIME, CONF_NAME, DEFAULT_BEDTIME, DEFAULT_NAME, DOMAIN
-from .planner import parse_clock
+from .const import CONF_BEDTIME, CONF_BIRTH_DATE, CONF_NAME, DEFAULT_BEDTIME, DEFAULT_NAME, DOMAIN
+from .planner import parse_clock, parse_date
 
 
 def _name(value) -> str:
@@ -43,11 +43,15 @@ class BabyEssentialsOptionsFlow(config_entries.OptionsFlow):
             name = _name(user_input.get(CONF_NAME))
             bedtime = parse_clock(user_input.get(CONF_BEDTIME), parse_clock(DEFAULT_BEDTIME)).strftime("%H:%M")
             self.hass.config_entries.async_update_entry(self.config_entry, title=name)
-            return self.async_create_entry(data={CONF_NAME: name, CONF_BEDTIME: bedtime})
+            data = {CONF_NAME: name, CONF_BEDTIME: bedtime}
+            if birth := parse_date(user_input.get(CONF_BIRTH_DATE)):
+                data[CONF_BIRTH_DATE] = birth.isoformat()
+            return self.async_create_entry(data=data)
         options = self.config_entry.options
         current = options.get(CONF_NAME) or self.config_entry.data.get(CONF_NAME, DEFAULT_NAME)
         bedtime = parse_clock(options.get(CONF_BEDTIME) or DEFAULT_BEDTIME).strftime("%H:%M:00")
         return self.async_show_form(step_id="init", data_schema=vol.Schema({
             vol.Required(CONF_NAME, default=current): str,
             vol.Required(CONF_BEDTIME, default=bedtime): TimeSelector(),
+            vol.Optional(CONF_BIRTH_DATE, description={"suggested_value": options.get(CONF_BIRTH_DATE)}): DateSelector(),
         }))

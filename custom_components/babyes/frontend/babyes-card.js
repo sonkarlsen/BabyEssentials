@@ -11,6 +11,7 @@
  *   type: custom:babyes-card
  *   name: Baby   # optional, defaults to the name set in the integration
  *   step: 5      # ml per tap, optional
+ *   sleep_plan: true   # optional, shows the sleep plan (off by default)
  *
  * The Export tab in the history builds a CSV file in the browser from the
  * diary the card already has; nothing extra is sent to or stored on the server.
@@ -18,7 +19,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.5.0";
+  const VERSION = "0.7.0";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -70,7 +71,10 @@
       wakeAfter: "Våknet må være etter sovnet.", noConn: "Ingen tilkobling til Home Assistant.",
       unknownErr: "Ukjent feil",
       notSetup: "BabyEssentials er ikke satt opp. Legg den til under Innstillinger → Enheter og tjenester.",
-      h: "t", min: "min", cfgName: "Navn (valgfritt)", cfgStep: "Steg per trykk",
+      h: "t", min: "min", cfgName: "Navn (valgfritt)", cfgStep: "Steg per trykk", cfgPlan: "Vis søvnplan",
+      planTitle: "Søvnplan", planTo: "Mot legging kl. {t}", planNap: "Lur", planNapNow: "Lur nå", planBed: "Legging",
+      planDone: "ferdig", planNotReady: "Søvnplanen trenger minst {n} hele dager i dagboka ({have} så langt).",
+      planRec: "Anbefaling fra {src}, {t}", planTomorrow: "I morgen", planMissing: "Søvnplan krever BabyEssentials 0.7.0 eller nyere.",
       cardDesc: "Søvn og flaske i ett kort: start/stopp søvn, ny flaske, historikk og grafer.",
       err_invalid_time: "Ugyldig dato eller klokkeslett.", err_no_timezone: "Tidspunktet må ha tidssone.",
       err_time_required: "Dato og klokkeslett må fylles ut.",
@@ -144,7 +148,10 @@
       wakeAfter: "Wake-up must be after falling asleep.", noConn: "No connection to Home Assistant.",
       unknownErr: "Unknown error",
       notSetup: "BabyEssentials is not set up. Add it under Settings → Devices & services.",
-      h: "h", min: "min", cfgName: "Name (optional)", cfgStep: "Step per tap",
+      h: "h", min: "min", cfgName: "Name (optional)", cfgStep: "Step per tap", cfgPlan: "Show sleep plan",
+      planTitle: "Sleep plan", planTo: "Towards bedtime at {t}", planNap: "Nap", planNapNow: "Nap now", planBed: "Bedtime",
+      planDone: "done", planNotReady: "The sleep plan needs at least {n} complete days in the diary ({have} so far).",
+      planRec: "Recommended by {src}, {t}", planTomorrow: "Tomorrow", planMissing: "The sleep plan needs BabyEssentials 0.7.0 or newer.",
       cardDesc: "Sleep and bottles in one card: start/stop sleep, new bottle, history and charts.",
       err_invalid_time: "Invalid date or time.", err_no_timezone: "The time must include a time zone.",
       err_time_required: "Date and time are required.",
@@ -483,6 +490,15 @@
   .legend span{display:flex;align-items:center;gap:6px}
   .legend i{width:10px;height:10px;border-radius:3px;background:var(--be-sleep)}
   .legend b{width:6px;height:14px;border-radius:3px;background:var(--be-feed)}
+  .plan{padding:12px 16px 4px;border-top:1px solid var(--be-line);display:grid;gap:6px}
+  .plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .plan-h b{font-size:15px}.plan-h span,.plan .note,.plan .msg{font-size:13px;color:var(--be-muted)}
+  .plan ol{list-style:none;margin:0;padding:0}
+  .plan li{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px}
+  .plan li i{width:10px;height:10px;border-radius:50%;border:2px solid var(--be-sleep);box-sizing:border-box;flex:none}
+  .plan li.ongoing i,.plan li.done i{background:var(--be-sleep)}.plan li.done{color:var(--be-muted)}
+  .plan li.bed i{width:12px;height:12px;background:var(--be-sleep-ink);border-color:var(--be-sleep-ink)}
+  .plan li span{flex:1}.plan li time{font-variant-numeric:tabular-nums;font-weight:600}
   .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:4px;border-top:1px solid var(--be-line)}
   .act{min-height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;transition:background-color .15s ease}
   .act:hover{background:var(--be-soft)}
@@ -778,8 +794,9 @@
         schema: [
           { name: "name", selector: { text: {} } },
           { name: "step", selector: { number: { min: 1, max: 50, mode: "box", unit_of_measurement: "ml" } } },
+          { name: "sleep_plan", selector: { boolean: {} } },
         ],
-        computeLabel: (s) => ({ name: t("cfgName"), step: t("cfgStep") })[s.name],
+        computeLabel: (s) => ({ name: t("cfgName"), step: t("cfgStep"), sleep_plan: t("cfgPlan") })[s.name],
       };
     }
     getCardSize() { return 3; }
@@ -790,7 +807,8 @@
     setConfig(config) {
       if (!config || typeof config !== "object") throw new Error("BabyEssentials: invalid configuration.");
       const step = Math.trunc(num(config.step ?? 5));
-      this._config = { name: String(config.name || ""), step: Math.max(1, Math.min(50, step || 5)) };
+      this._config = { name: String(config.name || ""), step: Math.max(1, Math.min(50, step || 5)), sleep_plan: config.sleep_plan === true };
+      if (this._config.sleep_plan && this._loaded && !this._plan) this._reloadPlan();
       this._renderCard();
     }
     set hass(h) {
@@ -839,7 +857,7 @@
       if (this._hass && localeKey(this._hass) !== this._localeKey) { this._localeKey = localeKey(this._hass); pickLang(this._hass); }
       this._applyFeedColour();
       this._start();
-      if (!this._tick) this._tick = setInterval(() => { this._renderCard(); if (this._pane === "history" && this._tab !== "export") this._renderSheet(); }, 30000);
+      if (!this._tick) this._tick = setInterval(() => { if (this._config.sleep_plan && this._loaded && Date.now() - (this._planAt || 0) > 300000) this._reloadPlan(false); this._renderCard(); if (this._pane === "history" && this._tab !== "export") this._renderSheet(); }, 30000);
       this._renderCard();
     }
     disconnectedCallback() {
@@ -868,6 +886,7 @@
         this._backendName = String(snap?.name || "");
         this._loaded = true;
         this._loadErr = "";
+        if (this._config.sleep_plan) await this._reloadPlan(false);
       } catch (e) {
         const code = e?.code || e?.error?.code;
         this._loadErr = code === "unknown_command" || code === "not_ready" ? t("notSetup") : errText(e);
@@ -875,6 +894,45 @@
       this._renderCard();
       // On the Export tab only the summary is refreshed, so a date being typed keeps its focus.
       if (this._pane === "history") { if (this._tab === "export") this._syncExport(); else this._renderSheet(); }
+    }
+    // The sleep plan is only fetched when it is switched on in the card's settings.
+    async _reloadPlan(render = true) {
+      try {
+        this._plan = await this._ws({ type: "babyes/plan" });
+        this._planAt = Date.now();
+      } catch (e) {
+        const code = e?.code || e?.error?.code;
+        this._plan = { missing: code === "unknown_command" };
+      }
+      if (render) this._renderCard();
+    }
+    _planHtml() {
+      if (!this._config.sleep_plan || !this._plan) return "";
+      const p = this._plan;
+      const box = (inner) => `<div class="plan" aria-label="${esc(t("planTitle"))}">${inner}</div>`;
+      if (p.missing) return box(`<span class="msg">${esc(t("planMissing"))}</span>`);
+      if (!p.ready) return box(`<div class="plan-h"><b>${esc(t("planTitle"))}</b></div><span class="msg">${esc(t("planNotReady", { n: p.days_needed ?? 3, have: p.days_used ?? 0 }))}</span>`);
+      const now = Date.now();
+      let day = p.days?.[0];
+      let head = t("planTo", { t: p.target_bedtime });
+      let note = "";
+      // A recommendation written back to Home Assistant (e.g. by an assistant) wins for its day while it is fresh.
+      const rec = p.recommendation;
+      const recDay = rec && Date.now() - Date.parse(rec.updated_at) < 36 * 3600000 ? rec.days?.find((d) => d.date === day?.date) : null;
+      let items;
+      if (recDay) {
+        items = recDay.naps.map((n) => ({ a: Date.parse(n.start), b: Date.parse(n.end) }));
+        items = items.map((n) => ({ ...n, status: n.b <= now ? "done" : n.a <= now ? "ongoing" : "planned" }));
+        if (recDay.bedtime) head = t("planTo", { t: hm(Date.parse(recDay.bedtime)) });
+        note = t("planRec", { src: rec.source || "assistant", t: hm(Date.parse(rec.updated_at)) }) + (rec.note ? ` · ${rec.note}` : "");
+      } else {
+        items = (day?.naps || []).map((n) => ({ a: Date.parse(n.start), b: Date.parse(n.end), status: n.status }));
+      }
+      const bed = recDay?.bedtime ? Date.parse(recDay.bedtime) : Date.parse(day?.bedtime);
+      const isTomorrow = day && day.date !== dayKey(new Date());
+      const rows = items.map((n) => `<li class="${n.status}"><i></i><span>${esc(n.status === "ongoing" ? t("planNapNow") : t("planNap"))}${n.status === "done" ? ` · ${esc(t("planDone"))}` : ""}</span><time>${esc(hm(n.a))}–${esc(hm(n.b))}</time></li>`).join("")
+        + (Number.isFinite(bed) ? `<li class="bed"><i></i><span>${esc(t("planBed"))}</span><time>${esc(hm(bed))}</time></li>` : "");
+      return box(`<div class="plan-h"><b>${esc(isTomorrow ? `${t("planTitle")} · ${t("planTomorrow")}` : t("planTitle"))}</b><span>${esc(head)}</span></div><ol>${rows}</ol>${note ? `<span class="note">${esc(note)}</span>` : ""}`);
     }
     async _start() {
       // Start once per connection; hass updates arrive constantly and must not re-fetch.
@@ -982,6 +1040,7 @@
           <button type="button" class="tl-toggle" data-action="timeline" aria-expanded="${open}" aria-controls="tl" ${!ready ? "disabled" : ""}>${esc(open ? t("hideTimeline") : t("showTimeline"))}${icon("down", 16)}</button>
           ${timeline}
         </div>
+        ${this._planHtml()}
         <div class="actions">
           <button type="button" class="act sleep" data-action="toggle-sleep" ${!ready || this._busy ? "disabled" : ""}>${icon(ongoing ? "sun" : "moon", 20)}${esc(ongoing ? t("stopSleep") : t("startSleep"))}</button>
           <button type="button" class="act feed" data-action="open-feed" aria-haspopup="dialog" ${!ready ? "disabled" : ""}>${icon("bottle", 20)}${esc(t("newBottle"))}</button>

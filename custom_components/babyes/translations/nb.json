@@ -21,8 +21,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Navn", "bedtime": "Ønsket leggetid" },
-        "data_description": { "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
+        "data": { "name": "Navn", "bedtime": "Ønsket leggetid", "birth_date": "Fødselsdato" },
+        "data_description": { "birth_date": "Valgfritt. Holder søvnplanen innenfor det som er vanlig for alderen.", "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
       }
     }
   },
@@ -60,6 +60,15 @@
     "stop_sleep": {
       "name": "Stopp søvn",
       "description": "Avslutter den pågående søvnperioden nå."
+    },
+    "set_sleep_plan": {
+      "name": "Lagre søvnplan",
+      "description": "Lagrer en anbefalt søvnplan i dagboka. Den vises på kortet og i søvnplan-sensoren til neste plan kommer.",
+      "fields": {
+        "days": { "name": "Dager", "description": "Liste med dager, hver med lurer (start og slutt) og leggetid." },
+        "note": { "name": "Notat", "description": "Kort forklaring som vises med planen." },
+        "source": { "name": "Kilde", "description": "Hvem som laget planen, f.eks. Claude." }
+      }
     },
     "get_sleep_plan": {
       "name": "Hent søvnplan",
@@ -99,6 +108,7 @@
     "note_too_long": { "message": "Notatet kan være opptil {max} tegn." },
     "not_found": { "message": "Fant ikke registreringen. Last inn historikken på nytt." },
     "conflict": { "message": "Registreringen er endret på en annen enhet. Åpne den på nytt." },
+    "plan_invalid": { "message": "Søvnplanen er ikke gyldig: {detail}." },
     "corrupt": { "message": "Dagbokfilen har ugyldig format. Gjenopprett fra en sikkerhetskopi." }
   }
 }

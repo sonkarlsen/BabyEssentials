@@ -21,8 +21,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Name", "bedtime": "Target bedtime" },
-        "data_description": { "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
+        "data": { "name": "Name", "bedtime": "Target bedtime", "birth_date": "Birth date" },
+        "data_description": { "birth_date": "Optional. Keeps the sleep plan inside the usual ranges for the age.", "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
       }
     }
   },
@@ -60,6 +60,15 @@
     "stop_sleep": {
       "name": "Stop sleep",
       "description": "Ends the ongoing sleep period now."
+    },
+    "set_sleep_plan": {
+      "name": "Set sleep plan",
+      "description": "Stores a recommended sleep plan in the diary. It shows on the card and in the sleep plan sensor until the next one.",
+      "fields": {
+        "days": { "name": "Days", "description": "List of days, each with naps (start and end) and bedtime." },
+        "note": { "name": "Note", "description": "Short explanation shown with the plan." },
+        "source": { "name": "Source", "description": "Who made the plan, e.g. Claude." }
+      }
     },
     "get_sleep_plan": {
       "name": "Get sleep plan",
@@ -99,6 +108,7 @@
     "note_too_long": { "message": "The note can be at most {max} characters." },
     "not_found": { "message": "The entry was not found. Reload the history." },
     "conflict": { "message": "The entry was changed on another device. Open it again." },
+    "plan_invalid": { "message": "The sleep plan is not valid: {detail}." },
     "corrupt": { "message": "The diary file has an invalid format. Restore from a backup." }
   }
 }

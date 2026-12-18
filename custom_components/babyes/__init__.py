@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 
-from .const import CONF_BEDTIME, CONF_NAME, DEFAULT_BEDTIME, DEFAULT_NAME, DOMAIN, FRONTEND_URL, LOADER_FILE, VERSION
+from .const import CONF_BEDTIME, CONF_BIRTH_DATE, CONF_NAME, DEFAULT_BEDTIME, DEFAULT_NAME, DOMAIN, FRONTEND_URL, LOADER_FILE, VERSION
 from .services import async_register_services
 from .store import Diary
 from .websocket import async_register_websocket
@@ -55,7 +55,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     name = entry.options.get(CONF_NAME) or entry.data.get(CONF_NAME) or DEFAULT_NAME
     bedtime = entry.options.get(CONF_BEDTIME) or DEFAULT_BEDTIME
-    hass.data.setdefault(DOMAIN, {})["runtime"] = {"diary": diary, "name": name, "bedtime": bedtime, "entry": entry}
+    hass.data.setdefault(DOMAIN, {})["runtime"] = {"diary": diary, "name": name, "bedtime": bedtime,
+                                                "birth_date": entry.options.get(CONF_BIRTH_DATE), "entry": entry}
 
     @callback
     def _midnight(_now) -> None:

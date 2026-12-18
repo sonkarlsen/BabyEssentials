@@ -27,6 +27,49 @@ SHIFT_THRESHOLD_MIN = 20     # typical bedtime this much later than the target: 
 MAX_NAPS = 6
 
 
+# Typical ranges by age, from the first column of each row up to the next.
+# Wake windows: Cleveland Clinic. Naps and day sleep: Huckleberry's sleep chart.
+# Total sleep per 24 h from 4 months: American Academy of Sleep Medicine (12-16 h; 11-14 h from 1 year).
+# (from_month, naps, wake window minutes, day sleep minutes, total sleep hours)
+AGE_GUIDE = (
+    (0, (4, 6), (30, 60), (360, 480), (14, 17)),
+    (1, (4, 5), (60, 120), (300, 360), (14, 17)),
+    (3, (4, 5), (75, 150), (240, 300), (12, 16)),
+    (4, (3, 4), (75, 150), (210, 270), (12, 16)),
+    (5, (3, 4), (120, 240), (150, 210), (12, 16)),
+    (6, (3, 3), (120, 240), (150, 210), (12, 16)),
+    (7, (2, 3), (150, 270), (150, 210), (12, 16)),
+    (9, (2, 2), (150, 270), (120, 180), (12, 16)),
+    (10, (2, 2), (180, 360), (120, 180), (12, 16)),
+    (12, (1, 2), (180, 360), (120, 180), (11, 14)),
+    (18, (1, 1), (300, 360), (90, 150), (11, 14)),
+)
+
+
+def age_guide(birth: date | None, today: date) -> dict | None:
+    if birth is None or birth > today:
+        return None
+    days = (today - birth).days
+    months = days / 30.44
+    row = [r for r in AGE_GUIDE if r[0] <= months][-1]
+    return {"days": days, "weeks": days // 7, "months": int(months),
+            "naps": list(row[1]), "wake_window_minutes": list(row[2]),
+            "day_sleep_minutes": list(row[3]), "total_sleep_hours": list(row[4])}
+
+
+def parse_date(value) -> date | None:
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _clamp(value: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, value))
+
+
 def parse_clock(value, default: time = time(21, 0)) -> time:
     """'21:00', '21:00:00' or a time; anything else gives the default."""
     if isinstance(value, time):
@@ -93,6 +136,12 @@ def _bedtime(iv, day: date, tz: tzinfo) -> datetime | None:
     return None
 
 
+def _sleep_on(iv, day: date, tz: tzinfo) -> int:
+    """Minutes asleep between midnight and midnight."""
+    lo, hi = _at(day, time(0), tz), _at(day + timedelta(days=1), time(0), tz)
+    return _minutes(sum((min(e, hi) - max(s, lo) for s, e, _ in iv if s < hi and e > lo), timedelta()))
+
+
 def analyse_day(iv, day: date, tz: tzinfo) -> dict | None:
     wake, bed = _morning_wake(iv, day, tz), _bedtime(iv, day, tz)
     if wake is None or bed is None or bed <= wake:
@@ -136,7 +185,8 @@ def _spread(awake_minutes: float, expected: list[float]) -> list[float]:
 
 
 def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last_nap_len: float,
-            first: float, last: float, usual_naps: int) -> tuple[int, list[float]] | None:
+            first: float, last: float, usual_naps: int,
+            nap_range: list[int] | None = None) -> tuple[int, list[float]] | None:
     """Pick how many more naps fit best, scored against the usual windows."""
     best = None
     available = _minutes(bedtime - anchor)
@@ -150,13 +200,15 @@ def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last
         planned = _spread(awake, expected)
         score = sum(abs(p - e) / e for p, e in zip(planned, expected)) / len(expected)
         score += 0.05 * abs(total - usual_naps)  # prefer the usual number of naps on a tie
+        if nap_range and not nap_range[0] <= total <= nap_range[1] + 1:
+            score += 0.5  # outside what is usual for the age (one extra catnap is fine)
         if best is None or score < best[0]:
             best = (score, more, planned)
     return None if best is None else (best[1], best[2])
 
 
 def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: time = time(21, 0),
-               days: int = DAYS) -> dict:
+               days: int = DAYS, birth: date | None = None) -> dict:
     now = now.astimezone(tz)
     today = now.date()
     iv = _intervals(records, now, tz, _at(today - timedelta(days=days + 1), time(0, 0), tz))
@@ -176,8 +228,33 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
     typical_wake = _clock_median([d["wake"] for d in history], today, tz)
     typical_bed = _clock_median([d["bedtime"] for d in history], today, tz, base_day_offset=1)
     day_sleep = median(sum(d["naps"]) for d in history)
+    totals = [_sleep_on(iv, today - timedelta(days=i), tz) for i in range(days, 0, -1)]
+    total_sleep = median(t for t in totals if t > 0) if any(totals) else 0
+    observed = {"naps": usual_naps, "first": round(first_w), "last": round(last_w), "day_sleep": round(day_sleep),
+                "total": round(total_sleep)}
 
-    stats = {"nap": nap_len, "last_nap": last_nap_len, "naps": usual_naps, "first": first_w, "last": last_w}
+    # Age: keep the plan inside the usual range for the baby's age, as close to their own pattern as that allows.
+    guide = age_guide(birth, today)
+    age_advice = []
+    if guide:
+        lo, hi = guide["wake_window_minutes"]
+        first_w, last_w = _clamp(first_w, lo, hi), _clamp(last_w, lo, hi)
+        if last_w < first_w:
+            last_w = first_w
+        n_lo, n_hi = guide["naps"]
+        if not n_lo <= usual_naps <= n_hi:
+            age_advice.append({"code": "naps_for_age", "usual": usual_naps, "range": guide["naps"]})
+            usual_naps = int(_clamp(usual_naps, n_lo, n_hi))
+        if observed["first"] < lo or observed["last"] > hi or observed["last"] < lo:
+            age_advice.append({"code": "wake_windows_for_age", "usual": [observed["first"], observed["last"]],
+                               "range": guide["wake_window_minutes"]})
+        t_lo, t_hi = guide["total_sleep_hours"]
+        if total_sleep and not t_lo * 60 <= total_sleep <= t_hi * 60:
+            age_advice.append({"code": "total_sleep_for_age", "minutes": round(total_sleep),
+                               "range_hours": guide["total_sleep_hours"]})
+
+    stats = {"nap": nap_len, "last_nap": last_nap_len, "naps": usual_naps, "first": first_w, "last": last_w,
+             "nap_range": guide["naps"] if guide else None}
     current = next(((s, e) for s, e, ongoing in iv if ongoing), None)
 
     # Which day comes first? Once night sleep has started (or bedtime is long past), start tomorrow.
@@ -224,6 +301,7 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
                        "tonight_gradual": _clock(gradual)})
     elif late <= -SHIFT_THRESHOLD_MIN:
         advice.append({"code": "later_than_usual", "minutes": -late})
+    advice.extend(age_advice)
     windows = plans[0]["wake_windows"]
     if windows and max(windows) > max(last_w, first_w) * 1.3:
         advice.append({"code": "long_window", "minutes": max(windows), "usual_minutes": round(last_w)})
@@ -236,6 +314,8 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         "days": plans,
         "advice": advice,
         "days_used": len(history),
+        "age": guide,
+        "observed": observed,
         "typical": {
             "wake": _clock(typical_wake),
             "bedtime": _clock(typical_bed),
@@ -259,7 +339,7 @@ def _day_plan(day: date, anchor: datetime, wake_time: datetime, wake_status: str
     done = len(items)
     windows: list[int] = []
     chosen = _choose(anchor, bedtime, done, stats["nap"], stats["last_nap"], stats["first"], stats["last"],
-                     stats["naps"])
+                     stats["naps"], stats["nap_range"])
     if chosen:
         more, planned = chosen
         point = anchor

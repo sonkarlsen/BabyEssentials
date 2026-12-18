@@ -49,7 +49,9 @@ def ws_list(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
 def ws_plan(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Sleep plan for the next two days. Reads only; bedtime ("21:00") overrides the option."""
     if _diary(hass, connection, msg) is not None:
-        connection.send_result(msg["id"], sleep_plan(get_runtime(hass), msg.get("bedtime")))
+        runtime = get_runtime(hass)
+        connection.send_result(msg["id"], {**sleep_plan(runtime, msg.get("bedtime")),
+                                           "recommendation": runtime["diary"].recommendation})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "babyes/subscribe"})

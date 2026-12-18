@@ -18,6 +18,7 @@ DEFAULT_NAME = "Baby"
 CONF_BEDTIME = "bedtime"
 DEFAULT_BEDTIME = "21:00"
 CONF_BIRTH_DATE = "birth_date"
+CONF_GRADUAL = "gradual"
 
 FRONTEND_URL = "/babyes_frontend"
 CARD_FILE = "babyes-card.js"

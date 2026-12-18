@@ -23,6 +23,9 @@ BEDTIME_EARLIEST = time(17, 0)     # night sleep starts after this ...
 NIGHT_MIN = timedelta(hours=3)     # ... and lasts at least this long
 DEFAULT_NAP_MIN = 45
 SHIFT_STEP_MIN = 15          # gradual change of bedtime per evening
+SHORT_NAP_MIN = 40           # a nap shorter than this makes the next wake window shorter ...
+SHORT_NAP_FACTOR = 0.85      # ... by this much, so a short napper is not overtired
+DEFAULT_WAKE = time(7, 0)    # used when there is no history at all
 SHIFT_THRESHOLD_MIN = 20     # typical bedtime this much later than the target: suggest shifting
 MAX_NAPS = 6
 
@@ -186,8 +189,9 @@ def _spread(awake_minutes: float, expected: list[float]) -> list[float]:
 
 def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last_nap_len: float,
             first: float, last: float, usual_naps: int,
-            nap_range: list[int] | None = None) -> tuple[int, list[float]] | None:
-    """Pick how many more naps fit best, scored against the usual windows."""
+            nap_range: list[int] | None = None, window_range: list[int] | None = None,
+            short_nap: bool = False) -> tuple[int, list[float]] | None:
+    """Pick how many more naps fit best, scored against the usual windows and the age's limits."""
     best = None
     available = _minutes(bedtime - anchor)
     for more in range(0, MAX_NAPS - done + 1):
@@ -197,8 +201,15 @@ def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last
         if awake <= 0:
             break
         expected = _expected_windows(first, last, total)[done:]
+        if short_nap:
+            expected[0] *= SHORT_NAP_FACTOR
         planned = _spread(awake, expected)
         score = sum(abs(p - e) / e for p, e in zip(planned, expected)) / len(expected)
+        if window_range:
+            lo, hi = window_range
+            # Every window outside the age's range counts heavily: too short and she won't sleep,
+            # too long and she is overtired.
+            score += sum(2 * max(0, lo - p) / lo + 6 * max(0, p - hi) / hi for p in planned)
         score += 0.05 * abs(total - usual_naps)  # prefer the usual number of naps on a tie
         if nap_range and not nap_range[0] <= total <= nap_range[1] + 1:
             score += 0.5  # outside what is usual for the age (one extra catnap is fine)
@@ -208,15 +219,19 @@ def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last
 
 
 def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: time = time(21, 0),
-               days: int = DAYS, birth: date | None = None) -> dict:
+               days: int = DAYS, birth: date | None = None, gradual: bool = True) -> dict:
     now = now.astimezone(tz)
     today = now.date()
     iv = _intervals(records, now, tz, _at(today - timedelta(days=days + 1), time(0, 0), tz))
 
     history = [d for i in range(days, 0, -1) if (d := analyse_day(iv, today - timedelta(days=i), tz))]
+    guide = age_guide(birth, today)
     if len(history) < MIN_DAYS:
-        return {"ready": False, "reason": "not_enough_data", "days_used": len(history), "days_needed": MIN_DAYS,
-                "target_bedtime": bedtime_clock.strftime("%H:%M")}
+        if guide is None:
+            return {"ready": False, "reason": "not_enough_data", "days_used": len(history), "days_needed": MIN_DAYS,
+                    "target_bedtime": bedtime_clock.strftime("%H:%M")}
+        return _from_age(iv, now, tz, bedtime_clock, guide, history)
+    basis = "history+age" if guide else "history"
 
     all_naps = [n for d in history for n in d["naps"]]
     nap_len = median(all_naps) if all_naps else DEFAULT_NAP_MIN
@@ -234,9 +249,11 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
                 "total": round(total_sleep)}
 
     # Age: keep the plan inside the usual range for the baby's age, as close to their own pattern as that allows.
-    guide = age_guide(birth, today)
     age_advice = []
     if guide:
+        n_mid = sum(guide["naps"]) / 2
+        nap_len = min(nap_len, guide["day_sleep_minutes"][1] / max(1, n_mid))
+        last_nap_len = min(last_nap_len, nap_len)
         lo, hi = guide["wake_window_minutes"]
         first_w, last_w = _clamp(first_w, lo, hi), _clamp(last_w, lo, hi)
         if last_w < first_w:
@@ -254,7 +271,55 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
                                "range_hours": guide["total_sleep_hours"]})
 
     stats = {"nap": nap_len, "last_nap": last_nap_len, "naps": usual_naps, "first": first_w, "last": last_w,
-             "nap_range": guide["naps"] if guide else None}
+             "nap_range": guide["naps"] if guide else None,
+             "window_range": guide["wake_window_minutes"] if guide else None}
+    last_bed = history[-1]["bedtime"] if history[-1]["date"] == (today - timedelta(days=1)).isoformat() else typical_bed
+    return _finish(iv, now, tz, bedtime_clock, stats, typical_wake, typical_bed, last_bed, gradual, guide,
+                   age_advice, history, basis, observed,
+                   {"wake": _clock(typical_wake), "bedtime": _clock(typical_bed), "naps": usual_naps,
+                    "nap_minutes": round(nap_len), "day_sleep_minutes": round(day_sleep),
+                    "first_wake_window_minutes": round(first_w), "last_wake_window_minutes": round(last_w)})
+
+
+def _from_age(iv, now, tz, bedtime_clock, guide, history) -> dict:
+    """Too little history: plan from the age's usual ranges alone."""
+    today = now.date()
+    lo, hi = guide["wake_window_minutes"]
+    naps = round(sum(guide["naps"]) / 2)
+    day_sleep = sum(guide["day_sleep_minutes"]) / 2
+    nap_len = day_sleep / max(1, naps)
+    first_w, last_w = lo + (hi - lo) * 0.2, lo + (hi - lo) * 0.7
+    stats = {"nap": nap_len, "last_nap": nap_len * 0.75 if naps >= 3 else nap_len, "naps": naps,
+             "first": first_w, "last": last_w, "nap_range": guide["naps"], "window_range": [lo, hi]}
+    wake = _at(today, DEFAULT_WAKE, tz)
+    bed = _at(today, bedtime_clock, tz)
+    return _finish(iv, now, tz, bedtime_clock, stats, wake, bed, bed, False, guide, [], history, "age",
+                   None, {"wake": _clock(wake), "bedtime": _clock(bed), "naps": naps, "nap_minutes": round(nap_len),
+                          "day_sleep_minutes": round(day_sleep), "first_wake_window_minutes": round(first_w),
+                          "last_wake_window_minutes": round(last_w)})
+
+
+def _bedtime_for(day: date, today: date, target: time, last_bed: datetime, gradual: bool, tz: tzinfo) -> datetime:
+    """Bedtime for a planned day: the target, or SHIFT_STEP_MIN closer to it per evening from last night's."""
+    goal = _at(day, target, tz)
+    if not gradual:
+        return goal
+    local = last_bed.astimezone(tz)
+    base = local.hour * 60 + local.minute + (24 * 60 if local.hour < 12 else 0)
+    goal_min = target.hour * 60 + target.minute
+    steps = (day - today).days + 1
+    diff = base - goal_min
+    if abs(diff) <= SHIFT_STEP_MIN * steps:
+        return goal
+    moved = base - SHIFT_STEP_MIN * steps * (1 if diff > 0 else -1)
+    return _round(_at(day, time(0), tz) + timedelta(minutes=moved))
+
+
+def _finish(iv, now, tz, bedtime_clock, stats, typical_wake, typical_bed, last_bed, gradual, guide, age_advice,
+            history, basis, observed, typical) -> dict:
+    today = now.date()
+    last_w, first_w = stats["last"], stats["first"]
+    nap_len = stats["nap"]
     current = next(((s, e) for s, e, ongoing in iv if ongoing), None)
 
     # Which day comes first? Once night sleep has started (or bedtime is long past), start tomorrow.
@@ -265,6 +330,7 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         first_day = today + timedelta(days=1)
 
     plans = []
+    long_nap = None
     for offset in range(2):
         day = first_day + timedelta(days=offset)
         typical_wake_on = _at(day, time(typical_wake.hour, typical_wake.minute), tz)
@@ -277,14 +343,18 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         else:
             anchor, wake_status = typical_wake_on, "planned"
         wake_time = anchor
+        bed = _bedtime_for(day, today, bedtime_clock, last_bed, gradual, tz)
+        short = False
         if day == today:
-            bed = _at(day, bedtime_clock, tz)
             for s, e, ongoing in iv:
                 if anchor <= s < bed:
                     end = max(s + timedelta(minutes=nap_len), now) if ongoing else e
                     items.append({"start": s, "end": end, "status": "ongoing" if ongoing else "done"})
                     anchor = end
-        plans.append(_day_plan(day, anchor, wake_time, wake_status, items, tz, bedtime_clock, stats))
+                    short = not ongoing and _minutes(e - s) < SHORT_NAP_MIN
+                    if ongoing and _minutes(now - s) > max(120, nap_len * 1.6):
+                        long_nap = _minutes(now - s)
+        plans.append(_day_plan(day, anchor, wake_time, wake_status, items, tz, bed, {**stats, "short": short}, now))
 
     upcoming = [(n, p) for p in plans for n in p["naps"] if n["status"] == "planned" and _parse(n["start"]) > now]
     if upcoming and _parse(upcoming[0][0]["start"]) < _parse(plans[0]["bedtime"]):
@@ -294,20 +364,27 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         nxt = {"kind": "bedtime", "start": plans[0]["bedtime"], "clock": _clock(_parse(plans[0]["bedtime"]))}
 
     advice = []
+    if long_nap:
+        advice.append({"code": "long_nap", "minutes": long_nap})
+    if plans[0]["naps"] and items_short(plans[0]):
+        advice.append({"code": "short_nap", "factor": SHORT_NAP_FACTOR})
     late = _minutes(typical_bed - target_today)
     if late >= SHIFT_THRESHOLD_MIN:
-        gradual = target_today + timedelta(minutes=late - SHIFT_STEP_MIN)
+        gradual_bed = target_today + timedelta(minutes=late - SHIFT_STEP_MIN)
         advice.append({"code": "shift_earlier", "minutes": late, "step_minutes": SHIFT_STEP_MIN,
-                       "tonight_gradual": _clock(gradual)})
+                       "tonight_gradual": _clock(gradual_bed)})
     elif late <= -SHIFT_THRESHOLD_MIN:
         advice.append({"code": "later_than_usual", "minutes": -late})
     advice.extend(age_advice)
     windows = plans[0]["wake_windows"]
-    if windows and max(windows) > max(last_w, first_w) * 1.3:
+    hi = guide["wake_window_minutes"][1] if guide else max(last_w, first_w) * 1.3
+    if windows and max(windows) > hi:
         advice.append({"code": "long_window", "minutes": max(windows), "usual_minutes": round(last_w)})
 
     return {
         "ready": True,
+        "basis": basis,
+        "gradual": gradual,
         "target_bedtime": bedtime_clock.strftime("%H:%M"),
         "generated_at": now.isoformat(),
         "next": nxt,
@@ -316,15 +393,7 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         "days_used": len(history),
         "age": guide,
         "observed": observed,
-        "typical": {
-            "wake": _clock(typical_wake),
-            "bedtime": _clock(typical_bed),
-            "naps": usual_naps,
-            "nap_minutes": round(nap_len),
-            "day_sleep_minutes": round(day_sleep),
-            "first_wake_window_minutes": round(first_w),
-            "last_wake_window_minutes": round(last_w),
-        },
+        "typical": typical,
         "history": [{
             "date": d["date"], "wake": _clock(d["wake"]), "bedtime": _clock(d["bedtime"]),
             "naps": d["naps"], "wake_windows": d["windows"],
@@ -332,14 +401,18 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
     }
 
 
+def items_short(day_plan: dict) -> bool:
+    done = [n for n in day_plan["naps"] if n["status"] == "done"]
+    return bool(done) and done[-1]["minutes"] < SHORT_NAP_MIN and day_plan.get("short_nap_adjusted", False)
+
+
 def _day_plan(day: date, anchor: datetime, wake_time: datetime, wake_status: str, items: list[dict],
-              tz: tzinfo, bedtime_clock: time, stats: dict) -> dict:
+              tz: tzinfo, bedtime: datetime, stats: dict, now: datetime | None = None) -> dict:
     """Fill the rest of one day with naps so the last wake window ends at bedtime."""
-    bedtime = _at(day, bedtime_clock, tz)
     done = len(items)
     windows: list[int] = []
     chosen = _choose(anchor, bedtime, done, stats["nap"], stats["last_nap"], stats["first"], stats["last"],
-                     stats["naps"], stats["nap_range"])
+                     stats["naps"], stats["nap_range"], stats.get("window_range"), stats.get("short", False))
     if chosen:
         more, planned = chosen
         point = anchor
@@ -350,7 +423,9 @@ def _day_plan(day: date, anchor: datetime, wake_time: datetime, wake_status: str
             if i < more:
                 length = stats["last_nap"] if i == more - 1 else stats["nap"]
                 end = _round(point + timedelta(minutes=length))
-                items.append({"start": point, "end": end, "status": "planned"})
+                # A planned nap that has passed without being logged is shown as missed.
+                items.append({"start": point, "end": end,
+                              "status": "missed" if now is not None and end <= now else "planned"})
                 point = end
     naps = [{
         "start": it["start"].isoformat(), "end": it["end"].isoformat(),
@@ -364,4 +439,6 @@ def _day_plan(day: date, anchor: datetime, wake_time: datetime, wake_status: str
         "wake_windows": windows,
         "day_sleep_minutes": sum(n["minutes"] for n in naps),
         "bedtime": bedtime.isoformat(),
+        "bedtime_clock": _clock(bedtime),
+        "short_nap_adjusted": bool(stats.get("short")) and bool(chosen),
     }

@@ -496,7 +496,7 @@
   .plan ol{list-style:none;margin:0;padding:0}
   .plan li{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px}
   .plan li i{width:10px;height:10px;border-radius:50%;border:2px solid var(--be-sleep);box-sizing:border-box;flex:none}
-  .plan li.ongoing i,.plan li.done i{background:var(--be-sleep)}.plan li.done{color:var(--be-muted)}
+  .plan li.ongoing i,.plan li.done i{background:var(--be-sleep)}.plan li.done,.plan li.missed{color:var(--be-muted)}
   .plan li.bed i{width:12px;height:12px;background:var(--be-sleep-ink);border-color:var(--be-sleep-ink)}
   .plan li span{flex:1}.plan li time{font-variant-numeric:tabular-nums;font-weight:600}
   .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:4px;border-top:1px solid var(--be-line)}

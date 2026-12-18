@@ -76,7 +76,9 @@ Add the baby's birth date under **Configure** to keep the plan inside the usual 
 
 `babyes.set_sleep_plan` stores a recommended plan in the diary (`days` with `naps` [`start`, `end`] and `bedtime`, plus `note` and `source`), for example from an assistant that reads the sensor through Home Assistant's MCP server. It shows in the `recommendation` attribute and on the card. Show the plan on the card with **Show sleep plan** in the card's settings (`sleep_plan: true`); it is off by default.
 
-It needs at least 3 complete days in the diary. It is a suggestion drawn from your baby's own pattern, not medical advice.
+The plan keeps every wake window inside the age's range (adding a short catnap if needed), shortens the next window after a short nap, and with **Move bedtime gradually** (on by default) moves bedtime 15 minutes per evening towards the target. With a birth date it can start from the age's ranges before there are 3 days of history.
+
+It needs at least 3 complete days in the diary, or a birth date. It is a suggestion drawn from your baby's own pattern, not medical advice.
 
 ## Services
 

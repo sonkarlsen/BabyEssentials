@@ -19,7 +19,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.7.0";
+  const VERSION = "0.7.1";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -72,7 +72,7 @@
       unknownErr: "Ukjent feil",
       notSetup: "BabyEssentials er ikke satt opp. Legg den til under Innstillinger → Enheter og tjenester.",
       h: "t", min: "min", cfgName: "Navn (valgfritt)", cfgStep: "Steg per trykk", cfgPlan: "Vis søvnplan",
-      planTitle: "Søvnplan", planTo: "Mot legging kl. {t}", planNap: "Lur", planNapNow: "Lur nå", planBed: "Legging",
+      planTitle: "Søvnplan", legendPlan: "Planlagt", planTo: "Mot legging kl. {t}", planNap: "Lur", planNapNow: "Lur nå", planBed: "Legging",
       planDone: "ferdig", planNotReady: "Søvnplanen trenger minst {n} hele dager i dagboka ({have} så langt).",
       planRec: "Anbefaling fra {src}, {t}", planTomorrow: "I morgen", planMissing: "Søvnplan krever BabyEssentials 0.7.0 eller nyere.",
       cardDesc: "Søvn og flaske i ett kort: start/stopp søvn, ny flaske, historikk og grafer.",
@@ -149,7 +149,7 @@
       unknownErr: "Unknown error",
       notSetup: "BabyEssentials is not set up. Add it under Settings → Devices & services.",
       h: "h", min: "min", cfgName: "Name (optional)", cfgStep: "Step per tap", cfgPlan: "Show sleep plan",
-      planTitle: "Sleep plan", planTo: "Towards bedtime at {t}", planNap: "Nap", planNapNow: "Nap now", planBed: "Bedtime",
+      planTitle: "Sleep plan", legendPlan: "Planned", planTo: "Towards bedtime at {t}", planNap: "Nap", planNapNow: "Nap now", planBed: "Bedtime",
       planDone: "done", planNotReady: "The sleep plan needs at least {n} complete days in the diary ({have} so far).",
       planRec: "Recommended by {src}, {t}", planTomorrow: "Tomorrow", planMissing: "The sleep plan needs BabyEssentials 0.7.0 or newer.",
       cardDesc: "Sleep and bottles in one card: start/stop sleep, new bottle, history and charts.",
@@ -356,7 +356,7 @@
     const p = pt(c, a, r), q = pt(c, b, r);
     return `M${p[0].toFixed(2)} ${p[1].toFixed(2)}A${r} ${r} 0 ${b - a > 12 ? 1 : 0} 1 ${q[0].toFixed(2)} ${q[1].toFixed(2)}`;
   };
-  function dial({ size, view = 280, r = 108, width = 20, segs = [], marks = [], hand = null, ticks = true, labels = true, track, segColor, handColor, label }) {
+  function dial({ size, view = 280, r = 108, width = 20, segs = [], marks = [], planned = [], bed = null, hand = null, ticks = true, labels = true, track, segColor, handColor, label }) {
     const c = view / 2;
     let s = `<svg width="${size}" height="${size}" viewBox="0 0 ${view} ${view}" role="img" aria-label="${esc(label)}">`;
     s += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${track}" stroke-width="${width}"/>`;
@@ -365,6 +365,12 @@
       s += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="var(--be-line)" stroke-width="${major ? 2 : 1.2}" stroke-linecap="round"/>`;
     }
     for (const [a, b, live] of segs) s += `<path d="${arc(c, a, b, r)}" fill="none" stroke="${segColor}" stroke-width="${width}" stroke-linecap="round"${live ? ' opacity=".55"' : ""}/>`;
+    // Recommended naps still to come: dashed, on the same ring; bedtime as a short bar across it.
+    for (const [a, b] of planned) s += `<path d="${arc(c, a, b, r)}" fill="none" stroke="${segColor}" stroke-width="${(width * 0.5).toFixed(1)}" stroke-dasharray="5 4" stroke-linecap="butt" opacity=".9"/>`;
+    if (bed !== null) {
+      const a = pt(c, bed, r - width / 2 - 2), b = pt(c, bed, r + width / 2 + 2);
+      s += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="var(--be-sleep-ink)" stroke-width="4" stroke-linecap="round"/>`;
+    }
     for (const m of marks) {
       const L = Math.max(10, m.total / 4), r0 = r - L / 2, rm = r0 + L * (m.total ? m.breast / m.total : 0), r1 = r + L / 2;
       const A = pt(c, m.h, r0), M = pt(c, m.h, rm), B = pt(c, m.h, r1);
@@ -490,7 +496,14 @@
   .legend span{display:flex;align-items:center;gap:6px}
   .legend i{width:10px;height:10px;border-radius:3px;background:var(--be-sleep)}
   .legend b{width:6px;height:14px;border-radius:3px;background:var(--be-feed)}
-  .plan{padding:12px 16px 4px;border-top:1px solid var(--be-line);display:grid;gap:6px}
+  .plan{padding:10px 0 4px;margin-top:6px;border-top:1px solid var(--be-line);display:grid;gap:6px}
+  .dialkey{display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:13px;color:var(--be-muted)}
+  .dialkey span{display:flex;align-items:center;gap:6px}
+  .dialkey em{width:16px;height:0;border-top:3px dashed var(--be-sleep)}
+  .dialkey s{width:4px;height:12px;border-radius:2px;background:var(--be-sleep-ink)}
+  .track em{position:absolute;top:2px;bottom:2px;border-radius:5px;border:1.5px dashed var(--be-sleep);box-sizing:border-box}
+  .track s{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--be-sleep-ink)}
+  .legend em{width:12px;height:10px;border-radius:3px;border:1.5px dashed var(--be-sleep);box-sizing:border-box}
   .plan-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .plan-h b{font-size:15px}.plan-h span,.plan .note,.plan .msg{font-size:13px;color:var(--be-muted)}
   .plan ol{list-style:none;margin:0;padding:0}
@@ -907,6 +920,7 @@
       if (render) this._renderCard();
     }
     _planHtml() {
+      this._planned = null;
       if (!this._config.sleep_plan || !this._plan) return "";
       const p = this._plan;
       const box = (inner) => `<div class="plan" aria-label="${esc(t("planTitle"))}">${inner}</div>`;
@@ -929,6 +943,7 @@
         items = (day?.naps || []).map((n) => ({ a: Date.parse(n.start), b: Date.parse(n.end), status: n.status }));
       }
       const bed = recDay?.bedtime ? Date.parse(recDay.bedtime) : Date.parse(day?.bedtime);
+      this._planned = day?.date === dayKey(new Date()) ? { naps: items.filter((n) => n.status === "planned"), bed } : null;
       const isTomorrow = day && day.date !== dayKey(new Date());
       const rows = items.map((n) => `<li class="${n.status}"><i></i><span>${esc(n.status === "ongoing" ? t("planNapNow") : t("planNap"))}${n.status === "done" ? ` · ${esc(t("planDone"))}` : ""}</span><time>${esc(hm(n.a))}–${esc(hm(n.b))}</time></li>`).join("")
         + (Number.isFinite(bed) ? `<li class="bed"><i></i><span>${esc(t("planBed"))}</span><time>${esc(hm(bed))}</time></li>` : "");
@@ -1026,11 +1041,17 @@
         .map((h) => `<b style="left:${pct(h)}%"></b>`).join("") : "";
       const nowLine = `<u style="left:${pct((now - dayStart(today)) / 3600000)}%"></u>`;
       const open = this._timeline;
+      // The sleep plan lives in the timeline: planned naps as outlined blocks, bedtime as a mark, the list below.
+      const planHtml = ready ? this._planHtml() : "";
+      const pl = this._planned;
+      const hOf = (ms) => (ms - dayStart(today)) / 3600000;
+      const planned = pl ? pl.naps.map((n) => `<em style="left:${pct(hOf(n.a))}%;width:${Math.max(0.8, ((n.b - n.a) / 3600000 / 24) * 100).toFixed(2)}%"></em>`).join("")
+        + (Number.isFinite(pl.bed) && hOf(pl.bed) < 24 ? `<s style="left:${pct(hOf(pl.bed))}%"></s>` : "") : "";
       const timeline = `<div class="tl-wrap${open ? " open" : ""}" id="tl"><div><div class="tl" role="img" aria-label="${esc(t("timelineAria"))}">
-          <div class="track"><div class="bg">${blocks}</div>${ticks}${nowLine}</div>
+          <div class="track"><div class="bg">${blocks}${planned}</div>${ticks}${nowLine}</div>
           <div class="hours" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => `<span>${esc(hourLabel(h))}</span>`).join("")}</div>
-          <div class="legend" aria-hidden="true"><span><i></i>${esc(t("legendSleep"))}</span><span><b></b>${esc(t("legendFeed"))}</span></div>
-        </div></div></div>`;
+          <div class="legend" aria-hidden="true"><span><i></i>${esc(t("legendSleep"))}</span><span><b></b>${esc(t("legendFeed"))}</span>${pl ? `<span><em></em>${esc(t("legendPlan"))}</span>` : ""}</div>
+        </div>${planHtml}</div></div>`;
 
       this._cardEl.innerHTML = `<ha-card class="be">
         <div class="top${ongoing ? " night" : ""}" style="--be-phase:${-((now % 4000) / 1000).toFixed(2)}s">
@@ -1040,7 +1061,6 @@
           <button type="button" class="tl-toggle" data-action="timeline" aria-expanded="${open}" aria-controls="tl" ${!ready ? "disabled" : ""}>${esc(open ? t("hideTimeline") : t("showTimeline"))}${icon("down", 16)}</button>
           ${timeline}
         </div>
-        ${this._planHtml()}
         <div class="actions">
           <button type="button" class="act sleep" data-action="toggle-sleep" ${!ready || this._busy ? "disabled" : ""}>${icon(ongoing ? "sun" : "moon", 20)}${esc(ongoing ? t("stopSleep") : t("startSleep"))}</button>
           <button type="button" class="act feed" data-action="open-feed" aria-haspopup="dialog" ${!ready ? "disabled" : ""}>${icon("bottle", 20)}${esc(t("newBottle"))}</button>
@@ -1267,7 +1287,14 @@
       const segs = segmentsOfDay(this._sleep, k, now);
       const total = minutesIn(this._sleep, dayStart(k), Math.min(dayEnd(k), now), now);
       const hand = k === today ? (now - dayStart(k)) / 3600000 : null;
-      const big = dial({ size: 220, segs, hand, track: "var(--be-field)", segColor: "var(--be-sleep)", handColor: "var(--be-ink)", label: t("dialSleep") });
+      // Today, with the sleep plan switched on: recommended naps still to come and bedtime on the dial.
+      const pl = k === today && this._config.sleep_plan ? (this._planHtml(), this._planned) : null;
+      const hOf = (ms) => (ms - dayStart(k)) / 3600000;
+      const planned = pl ? pl.naps.map((n) => [Math.max(hOf(n.a), 0), Math.min(hOf(n.b), 24)]).filter(([a, b]) => b > a) : [];
+      const bedH = pl && Number.isFinite(pl.bed) && hOf(pl.bed) < 24 ? hOf(pl.bed) : null;
+      const big = dial({ size: 220, segs, planned, bed: bedH, hand, track: "var(--be-field)", segColor: "var(--be-sleep)", handColor: "var(--be-ink)", label: t("dialSleep") });
+      const planKey = planned.length || bedH !== null
+        ? `<div class="dialkey"><span><em></em>${esc(t("legendPlan"))}</span>${bedH !== null ? `<span><s></s>${esc(t("planBed"))} ${esc(hm(pl.bed))}</span>` : ""}</div>` : "";
       const mon = mondayOf(this._wk);
       let weekTotal = 0;
       const rows = Array.from({ length: 7 }, (_, i) => {
@@ -1290,7 +1317,7 @@
           <span class="dur">${esc(dur(((e ?? now) - s) / 60000))}</span>${icon("pencil", 17)}</button>`;
       }).join("");
       const count = recs.length === 1 ? t("period1") : t("periods", { n: recs.length });
-      return `<div class="section"><div class="dialwrap">${big}<div class="dialmid"><span>${esc(t("slept"))}</span><strong>${esc(dur(total))}</strong><span>${esc(count)}</span></div></div></div>
+      return `<div class="section"><div class="dialwrap">${big}<div class="dialmid"><span>${esc(t("slept"))}</span><strong>${esc(dur(total))}</strong><span>${esc(count)}</span></div></div>${planKey}</div>
         <div class="section">${this._weekNav(mon === mondayOf(today) ? t("week") : spanLabel(mon, addDays(mon, 6)), dur(weekTotal), mon < mondayOf(today))}${rows}</div>
         <div class="section list">${items || `<div class="empty">${esc(t("noSleepDay"))}</div>`}
           <button type="button" class="add-row" data-action="add-sleep">${esc(t("addPastSleep"))}</button></div>`;

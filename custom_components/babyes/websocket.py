@@ -11,7 +11,7 @@ except ImportError:
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
-from .runtime import get_runtime
+from .runtime import get_runtime, sleep_plan
 from .store import Diary, DiaryError
 
 
@@ -42,6 +42,16 @@ async def _run(hass, connection, msg, action) -> None:
 def ws_list(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if (diary := _diary(hass, connection, msg)) is not None:
         connection.send_result(msg["id"], {**diary.snapshot(), "name": get_runtime(hass)["name"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "babyes/plan", vol.Optional("bedtime"): str})
+@callback
+def ws_plan(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Sleep plan for the next two days. Reads only; bedtime ("21:00") overrides the option."""
+    if _diary(hass, connection, msg) is not None:
+        runtime = get_runtime(hass)
+        connection.send_result(msg["id"], {**sleep_plan(runtime, msg.get("bedtime")),
+                                           "recommendation": runtime["diary"].recommendation})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "babyes/subscribe"})
@@ -144,6 +154,6 @@ async def ws_feed_delete(hass, connection, msg):
 
 @callback
 def async_register_websocket(hass: HomeAssistant) -> None:
-    for command in (ws_list, ws_subscribe, ws_sleep_start, ws_sleep_stop, ws_sleep_add, ws_sleep_update,
+    for command in (ws_list, ws_plan, ws_subscribe, ws_sleep_start, ws_sleep_stop, ws_sleep_add, ws_sleep_update,
                     ws_sleep_delete, ws_feed_add, ws_feed_update, ws_feed_delete):
         websocket_api.async_register_command(hass, command)

@@ -32,3 +32,23 @@ add_feed:
     note:
       selector:
         text:
+
+get_sleep_plan:
+  fields:
+    bedtime:
+      selector:
+        time:
+
+set_sleep_plan:
+  fields:
+    days:
+      required: true
+      selector:
+        object:
+    note:
+      selector:
+        text:
+          multiline: true
+    source:
+      selector:
+        text:

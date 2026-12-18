@@ -20,7 +20,8 @@ from uuid import uuid4
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import MAX_FEED_NOTE, MAX_ML, MAX_SLEEP_NOTE, STORAGE_KEY, STORAGE_VERSION
+from .const import (MAX_FEED_NOTE, MAX_ML, MAX_PLAN_DAYS, MAX_PLAN_NAPS, MAX_PLAN_NOTE, MAX_SLEEP_NOTE,
+                    STORAGE_KEY, STORAGE_VERSION)
 
 # English fallback texts; the card and HA translations show localized versions.
 MESSAGES = {
@@ -43,6 +44,7 @@ MESSAGES = {
     "not_found": "The entry was not found. Reload the history.",
     "conflict": "The entry was changed on another device. Open it again.",
     "corrupt": "The diary file has an invalid format. Restore from a backup.",
+    "plan_invalid": "The sleep plan is not valid: {detail}.",
 }
 
 
@@ -117,6 +119,34 @@ def validate_feed(breast_milk_ml, formula_ml, timestamp, note) -> dict:
     return {"breast_milk_ml": breast, "formula_ml": formula, "timestamp": iso(when), "note": _note(note, MAX_FEED_NOTE)}
 
 
+def validate_recommendation(days, note, source) -> dict:
+    """A sleep plan written from outside, e.g. by an assistant: days with naps and a bedtime."""
+    if not isinstance(days, list) or len(days) > MAX_PLAN_DAYS:
+        raise DiaryError("plan_invalid", detail=f"days must be a list of at most {MAX_PLAN_DAYS}")
+    out = []
+    for day in days:
+        if not isinstance(day, dict):
+            raise DiaryError("plan_invalid", detail="each day must be an object")
+        naps = day.get("naps") or []
+        if not isinstance(naps, list) or len(naps) > MAX_PLAN_NAPS:
+            raise DiaryError("plan_invalid", detail=f"naps must be a list of at most {MAX_PLAN_NAPS}")
+        clean = []
+        for nap in naps:
+            if not isinstance(nap, dict):
+                raise DiaryError("plan_invalid", detail="each nap needs start and end")
+            start, end = parse(nap.get("start")), parse(nap.get("end"))
+            if end <= start or end - start > timedelta(hours=5):
+                raise DiaryError("plan_invalid", detail="a nap must end after it starts, within 5 hours")
+            clean.append({"start": iso(start), "end": iso(end)})
+        bedtime = parse(day.get("bedtime")) if day.get("bedtime") else None
+        clean.sort(key=lambda n: n["start"])
+        out.append({"date": dt_util.as_local(parse(clean[0]["start"]) if clean else bedtime or utcnow()).date().isoformat(),
+                    "naps": clean, "bedtime": iso(bedtime) if bedtime else None})
+    note = _note(note, MAX_PLAN_NOTE)
+    source = _note(source, 40) or "assistant"
+    return {"days": out, "note": note, "source": source, "updated_at": iso(utcnow())}
+
+
 def _local_date(ts: str) -> str:
     return dt_util.as_local(parse(ts)).date().isoformat()
 
@@ -148,6 +178,7 @@ class Diary:
         self.sleep: list[dict] = []
         self.feeds: list[dict] = []
         self.imports: list[dict] = []
+        self.recommendation: dict | None = None
         self.revision = 0
         self.loaded_from_disk = False
         self._listeners: set[Callable[[], None]] = set()
@@ -163,16 +194,29 @@ class Diary:
         self.sleep, self.feeds = sleep, feeds
         # Log of a one-time import in earlier versions; kept unchanged so no stored data is lost.
         self.imports = data.get("imports", []) if isinstance(data.get("imports"), list) else []
+        rec = data.get("recommendation")
+        self.recommendation = rec if isinstance(rec, dict) else None
         self.revision = int(data.get("revision", 0))
 
-    async def _commit(self, *, sleep=None, feeds=None, imports=None) -> None:
+    async def _commit(self, *, sleep=None, feeds=None, imports=None, recommendation=False) -> None:
         sleep = self.sleep if sleep is None else sleep
         feeds = self.feeds if feeds is None else feeds
         imports = self.imports if imports is None else imports
+        rec = self.recommendation if recommendation is False else recommendation
         revision = self.revision + 1
-        await self._store.async_save({"sleep": sleep, "feeds": feeds, "imports": imports, "revision": revision})
-        self.sleep, self.feeds, self.imports, self.revision = sleep, feeds, imports, revision
+        data = {"sleep": sleep, "feeds": feeds, "imports": imports, "revision": revision}
+        if rec is not None:
+            data["recommendation"] = rec
+        await self._store.async_save(data)
+        self.sleep, self.feeds, self.imports, self.recommendation, self.revision = sleep, feeds, imports, rec, revision
         self.notify()
+
+    # ---------- recommended sleep plan ----------
+    async def set_recommendation(self, days, note: str = "", source: str = "") -> dict:
+        rec = validate_recommendation(days, note, source)
+        async with self._lock:
+            await self._commit(recommendation=rec if rec["days"] else None)
+        return rec
 
     # ---------- listeners ----------
     def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:

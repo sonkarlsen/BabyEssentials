@@ -5,10 +5,12 @@
         "title": "Set up BabyEssentials",
         "description": "A local sleep and bottle diary. Everything is stored in Home Assistant and included in your backups.",
         "data": {
-          "name": "Name"
+          "name": "Name",
+          "birth_date": "Birth date"
         },
         "data_description": {
-          "name": "Shown on the card and the device. Stays in your Home Assistant."
+          "name": "Shown on the card and the device. Stays in your Home Assistant.",
+          "birth_date": "Optional. Used by the sleep plan to keep naps and wake windows right for the age."
         }
       }
     },
@@ -21,7 +23,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Name" }
+        "data": { "name": "Name", "bedtime": "Target bedtime", "birth_date": "Birth date", "gradual": "Move bedtime gradually" },
+        "data_description": { "gradual": "Moves bedtime 15 minutes per evening from last night's towards the target, instead of all at once.", "birth_date": "Optional. Keeps the sleep plan inside the usual ranges for the age.", "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
       }
     }
   },
@@ -41,7 +44,8 @@
       "feeds_today": { "name": "Number of bottles today" },
       "feed_week": { "name": "Bottles this week" },
       "feeds_week": { "name": "Number of bottles this week" },
-      "status": { "name": "Status" }
+      "status": { "name": "Status" },
+      "sleep_plan": { "name": "Sleep plan" }
     },
     "switch": {
       "sleep": { "name": "Sleep" }
@@ -58,6 +62,22 @@
     "stop_sleep": {
       "name": "Stop sleep",
       "description": "Ends the ongoing sleep period now."
+    },
+    "set_sleep_plan": {
+      "name": "Set sleep plan",
+      "description": "Stores a recommended sleep plan in the diary. It shows on the card and in the sleep plan sensor until the next one.",
+      "fields": {
+        "days": { "name": "Days", "description": "List of days, each with naps (start and end) and bedtime." },
+        "note": { "name": "Note", "description": "Short explanation shown with the plan." },
+        "source": { "name": "Source", "description": "Who made the plan, e.g. Claude." }
+      }
+    },
+    "get_sleep_plan": {
+      "name": "Get sleep plan",
+      "description": "Plans naps for the next two days from the last 7 days of sleep, so night sleep starts at the target bedtime. Changes nothing.",
+      "fields": {
+        "bedtime": { "name": "Bedtime", "description": "Overrides the target bedtime from the options." }
+      }
     },
     "add_feed": {
       "name": "Add bottle",
@@ -90,6 +110,7 @@
     "note_too_long": { "message": "The note can be at most {max} characters." },
     "not_found": { "message": "The entry was not found. Reload the history." },
     "conflict": { "message": "The entry was changed on another device. Open it again." },
+    "plan_invalid": { "message": "The sleep plan is not valid: {detail}." },
     "corrupt": { "message": "The diary file has an invalid format. Restore from a backup." }
   }
 }

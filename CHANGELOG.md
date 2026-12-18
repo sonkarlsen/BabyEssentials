@@ -2,6 +2,23 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.7.0
+
+Restart needed: **yes**, once, to add the new sensor and service.
+
+### Sleep plan
+- New **Sleep plan** sensor. It looks at the last 7 complete days in the diary: when the baby usually wakes, how many naps they take, how long a nap lasts and how long they are awake between sleeps (the wake windows, which grow through the day). It then spreads the naps so the last wake window ends at the target bedtime, for today and tomorrow.
+- The sensor's state is when the next sleep should start (a nap, or bedtime). Its attributes hold the whole plan: each nap with start, end, length and whether it is done, ongoing or planned, the wake windows, the typical day from the last 7 days and a few hints, such as how far the usual bedtime is from the target and a gentler bedtime for tonight if you prefer to move it 15 minutes at a time.
+- The plan follows the day: it is calculated again when a sleep starts or stops, and every 5 minutes.
+- Set the **target bedtime** under **Settings → Devices & services → BabyEssentials → Configure**. It is 21:00 by default.
+- New service `babyes.get_sleep_plan` returns the same plan (optionally for another bedtime), and the card's WebSocket API has `babyes/plan`.
+- **Built to run on its own, with no AI:** each window must stay inside the age's range, so the plan adds a short catnap rather than make a window too long. After a short nap (under 40 minutes) the next wake window is 15 % shorter. A nap that has run much longer than usual gives a hint, and a planned nap that passed without being logged shows as missed. With a birth date and less than 3 days of history, the plan is made from the age's ranges alone.
+- **Gradual bedtime** (on by default, under **Configure**): bedtime moves 15 minutes per evening from last night's towards the target, instead of all at once. Turn it off to plan straight for the target.
+- **Age:** enter the baby's birth date when you set up BabyEssentials, or later under **Configure**, and the plan stays inside what is usual for the age: wake windows, number of naps and total sleep. The ranges come from the Cleveland Clinic (wake windows), Huckleberry's sleep chart (naps and day sleep) and the American Academy of Sleep Medicine (total sleep per 24 hours). The hints say when the baby's own pattern is outside them.
+- **Write a plan back:** the new service `babyes.set_sleep_plan` stores a recommended plan (days with naps and a bedtime, a note and who made it) in the diary, for example from an assistant that reads the sleep plan sensor through Home Assistant's MCP server. It shows in the sensor's `recommendation` attribute and on the card, and is replaced by the next one.
+- **Card:** turn on **Show sleep plan** in the card's settings to see today's plan under the buttons: naps with times, done or now, and bedtime. A fresh recommendation is shown instead of the calculated plan, with who made it. It is off by default.
+- A plan needs at least 3 complete days with a morning wake and an evening bedtime in the diary. The plan only reads the diary and changes nothing. It is drawn from the baby's own pattern and is not medical advice.
+
 ## 0.6.0
 
 Restart needed: **yes**, once, to add the new entities.

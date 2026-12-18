@@ -19,13 +19,14 @@ BabyEssentials was called BabyEs before version 0.3.1. Its id in Home Assistant 
 
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/sonkarlsen/BabyEssentials` with type **Integration**.
 2. Install **BabyEssentials** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → BabyEssentials**. Enter a name (shown on the card).
+3. Go to **Settings → Devices & services → Add integration → BabyEssentials**. Enter a name (shown on the card) and, if you like, the birth date (used by the sleep plan).
 
 The dashboard card is served by the integration, so no dashboard resource is needed. Add it to a dashboard:
 
 ```yaml
 type: custom:babyes-card
 step: 5        # ml per tap (optional)
+sleep_plan: true  # show the sleep plan (optional, off by default)
 name: Baby     # optional, overrides the name from the integration
 ```
 
@@ -63,11 +64,29 @@ Widgets refresh only every so often, so the status includes the clock time ("sin
 2. Run it once. Enter your Home Assistant address and a long-lived access token (Profile → Security). They are kept in the iOS Keychain.
 3. Add a Scriptable widget, edit it and choose the script.
 
+## Sleep plan
+
+The **Sleep plan** sensor suggests when to nap and for how long, so night sleep starts at your target bedtime (21:00 by default; change it under **Configure** on the integration). It uses the last 7 complete days in the diary: the usual morning wake, number of naps, nap length and wake windows. The naps are spread so the wake windows keep growing through the day, like they usually do, and the last one ends at bedtime. The plan covers today and tomorrow and moves along when you start or stop a sleep.
+
+- State: when the next sleep should start (nap or bedtime).
+- Attributes: `next_kind`, `next_clock`, `days` (per day: `wake`, `naps` with `start_clock`, `end_clock`, `minutes`, `status` done/ongoing/planned, `wake_windows`, `bedtime`), `typical`, `advice`, `history` (the 7 days it is based on).
+- `babyes.get_sleep_plan` returns the same plan, optionally for another `bedtime`.
+
+Add the baby's birth date under **Configure** to keep the plan inside the usual ranges for the age (wake windows from the Cleveland Clinic, naps and day sleep from Huckleberry's sleep chart, total sleep from the American Academy of Sleep Medicine). The `age` and `advice` attributes show the ranges and when the baby's own pattern is outside them.
+
+`babyes.set_sleep_plan` stores a recommended plan in the diary (`days` with `naps` [`start`, `end`] and `bedtime`, plus `note` and `source`), for example from an assistant that reads the sensor through Home Assistant's MCP server. It shows in the `recommendation` attribute and on the card. Show the plan on the card with **Show sleep plan** in the card's settings (`sleep_plan: true`); it is off by default.
+
+The plan keeps every wake window inside the age's range (adding a short catnap if needed), shortens the next window after a short nap, and with **Move bedtime gradually** (on by default) moves bedtime 15 minutes per evening towards the target. With a birth date it can start from the age's ranges before there are 3 days of history.
+
+It needs at least 3 complete days in the diary, or a birth date. It is a suggestion drawn from your baby's own pattern, not medical advice.
+
 ## Services
 
 - `babyes.start_sleep` (optional `start`)
 - `babyes.stop_sleep`
 - `babyes.add_feed` (`breast_milk_ml`, `formula_ml`, optional `timestamp`, `note`)
+- `babyes.get_sleep_plan` (optional `bedtime`), returns the sleep plan
+- `babyes.set_sleep_plan` (`days`, optional `note`, `source`), stores a recommended plan
 
 ## Theming, language and clock
 
@@ -97,7 +116,7 @@ BabyEssentials het BabyEs før versjon 0.3.1. ID-en i Home Assistant er fortsatt
 
 1. I HACS: **⋮ → Egendefinerte repositorier**, legg til `https://github.com/sonkarlsen/BabyEssentials` med type **Integrasjon**.
 2. Installer **BabyEssentials** og start Home Assistant på nytt.
-3. Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → BabyEssentials**. Skriv inn et navn (vises på kortet).
+3. Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → BabyEssentials**. Skriv inn et navn (vises på kortet) og gjerne fødselsdatoen (brukes av søvnplanen).
 
 Kortet leveres av integrasjonen, så du trenger ikke legge til en ressurs. Legg det i dashbordet:
 
@@ -107,6 +126,12 @@ step: 5
 ```
 
 Oppdateringer vises i HACS. Oppdateringer som bare endrer kortet, får du ved å laste dashbordet på nytt. Oppdateringer som endrer integrasjonen, krever omstart av Home Assistant; [endringsloggen](CHANGELOG.md) sier hvilke.
+
+### Søvnplan
+
+Sensoren **Søvnplan** foreslår når babyen bør sove og hvor lenge, så nattesøvnen starter ved ønsket leggetid (21:00 som standard, endres under **Konfigurer** på integrasjonen). Den bruker de siste 7 hele dagene i dagboka: vanlig tid for å våkne, antall lurer, lengden på lurene og våkenvinduene. Lurene fordeles så våkenvinduene blir lengre utover dagen, slik de pleier, og det siste slutter ved leggetid. Planen gjelder i dag og i morgen og flytter seg når du starter eller stopper en søvn.
+
+Tilstanden er når neste søvn bør starte (lur eller leggetid). Hele planen ligger i attributtene, og `babyes.get_sleep_plan` gir den samme planen. Legg inn fødselsdatoen under **Konfigurer**, så holder planen seg innenfor det som er vanlig for alderen. Med `babyes.set_sleep_plan` kan en assistent, for eksempel via Home Assistants MCP-server, lagre en anbefalt plan som vises på kortet. Slå på **Vis søvnplan** i kortets innstillinger for å se planen på kortet. Planen trenger minst 3 hele dager i dagboka. Den er et forslag ut fra babyens eget mønster, ikke medisinske råd.
 
 ### Tema, språk og klokke
 

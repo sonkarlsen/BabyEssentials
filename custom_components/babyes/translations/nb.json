@@ -5,10 +5,12 @@
         "title": "Sett opp BabyEssentials",
         "description": "En lokal dagbok for søvn og flasker. Alt lagres i Home Assistant og er med i sikkerhetskopiene dine.",
         "data": {
-          "name": "Navn"
+          "name": "Navn",
+          "birth_date": "Fødselsdato"
         },
         "data_description": {
-          "name": "Vises på kortet og enheten. Blir værende i din Home Assistant."
+          "name": "Vises på kortet og enheten. Blir værende i din Home Assistant.",
+          "birth_date": "Valgfritt. Brukes av søvnplanen så lurer og våkenvinduer passer alderen."
         }
       }
     },
@@ -21,7 +23,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Navn" }
+        "data": { "name": "Navn", "bedtime": "Ønsket leggetid", "birth_date": "Fødselsdato", "gradual": "Flytt leggetiden gradvis" },
+        "data_description": { "gradual": "Flytter leggetiden 15 minutter per kveld fra gårsdagens mot ønsket tid, i stedet for alt på en gang.", "birth_date": "Valgfritt. Holder søvnplanen innenfor det som er vanlig for alderen.", "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
       }
     }
   },
@@ -41,7 +44,8 @@
       "feeds_today": { "name": "Antall flasker i dag" },
       "feed_week": { "name": "Flaske denne uken" },
       "feeds_week": { "name": "Antall flasker denne uken" },
-      "status": { "name": "Status" }
+      "status": { "name": "Status" },
+      "sleep_plan": { "name": "Søvnplan" }
     },
     "switch": {
       "sleep": { "name": "Søvn" }
@@ -58,6 +62,22 @@
     "stop_sleep": {
       "name": "Stopp søvn",
       "description": "Avslutter den pågående søvnperioden nå."
+    },
+    "set_sleep_plan": {
+      "name": "Lagre søvnplan",
+      "description": "Lagrer en anbefalt søvnplan i dagboka. Den vises på kortet og i søvnplan-sensoren til neste plan kommer.",
+      "fields": {
+        "days": { "name": "Dager", "description": "Liste med dager, hver med lurer (start og slutt) og leggetid." },
+        "note": { "name": "Notat", "description": "Kort forklaring som vises med planen." },
+        "source": { "name": "Kilde", "description": "Hvem som laget planen, f.eks. Claude." }
+      }
+    },
+    "get_sleep_plan": {
+      "name": "Hent søvnplan",
+      "description": "Planlegger lurer de neste to dagene ut fra søvnen de siste 7 dagene, så nattesøvnen starter ved ønsket leggetid. Endrer ingenting.",
+      "fields": {
+        "bedtime": { "name": "Leggetid", "description": "Overstyrer ønsket leggetid fra innstillingene." }
+      }
     },
     "add_feed": {
       "name": "Ny flaske",
@@ -90,6 +110,7 @@
     "note_too_long": { "message": "Notatet kan være opptil {max} tegn." },
     "not_found": { "message": "Fant ikke registreringen. Last inn historikken på nytt." },
     "conflict": { "message": "Registreringen er endret på en annen enhet. Åpne den på nytt." },
+    "plan_invalid": { "message": "Søvnplanen er ikke gyldig: {detail}." },
     "corrupt": { "message": "Dagbokfilen har ugyldig format. Gjenopprett fra en sikkerhetskopi." }
   }
 }

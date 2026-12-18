@@ -2,6 +2,13 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.7.3
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card
+- While the baby is awake and the sleep plan is on, the line under the headline shows when the next nap should start, as a window of 10 minutes either side: "Since 14:02 · next nap 15:45–16:05". After the last nap it shows bedtime instead.
+
 ## 0.7.2
 
 Restart needed: **yes**.

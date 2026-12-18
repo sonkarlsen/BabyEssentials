@@ -19,7 +19,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.7.2";
+  const VERSION = "0.7.3";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -72,7 +72,7 @@
       unknownErr: "Ukjent feil",
       notSetup: "BabyEssentials er ikke satt opp. Legg den til under Innstillinger → Enheter og tjenester.",
       h: "t", min: "min", cfgName: "Navn (valgfritt)", cfgStep: "Steg per trykk", cfgPlan: "Vis søvnplan",
-      planTitle: "Søvnplan", legendPlan: "Planlagt", planTo: "Mot legging kl. {t}", planNap: "Lur", planNapNow: "Lur nå", planBed: "Legging",
+      planTitle: "Søvnplan", legendPlan: "Planlagt", nextNap: "neste lur {a}–{b}", nextBed: "legging {t}", planTo: "Mot legging kl. {t}", planNap: "Lur", planNapNow: "Lur nå", planBed: "Legging",
       planDone: "ferdig", planNotReady: "Søvnplanen trenger minst {n} hele dager i dagboka ({have} så langt).",
       planRec: "Anbefaling fra {src}, {t}", planTomorrow: "I morgen", planMissing: "Søvnplan krever BabyEssentials 0.7.0 eller nyere.",
       cardDesc: "Søvn og flaske i ett kort: start/stopp søvn, ny flaske, historikk og grafer.",
@@ -149,7 +149,7 @@
       unknownErr: "Unknown error",
       notSetup: "BabyEssentials is not set up. Add it under Settings → Devices & services.",
       h: "h", min: "min", cfgName: "Name (optional)", cfgStep: "Step per tap", cfgPlan: "Show sleep plan",
-      planTitle: "Sleep plan", legendPlan: "Planned", planTo: "Towards bedtime at {t}", planNap: "Nap", planNapNow: "Nap now", planBed: "Bedtime",
+      planTitle: "Sleep plan", legendPlan: "Planned", nextNap: "next nap {a}–{b}", nextBed: "bedtime {t}", planTo: "Towards bedtime at {t}", planNap: "Nap", planNapNow: "Nap now", planBed: "Bedtime",
       planDone: "done", planNotReady: "The sleep plan needs at least {n} complete days in the diary ({have} so far).",
       planRec: "Recommended by {src}, {t}", planTomorrow: "Tomorrow", planMissing: "The sleep plan needs BabyEssentials 0.7.0 or newer.",
       cardDesc: "Sleep and bottles in one card: start/stop sleep, new bottle, history and charts.",
@@ -949,6 +949,15 @@
         + (Number.isFinite(bed) ? `<li class="bed"><i></i><span>${esc(t("planBed"))}</span><time>${esc(hm(bed))}</time></li>` : "");
       return box(`<div class="plan-h"><b>${esc(isTomorrow ? `${t("planTitle")} · ${t("planTomorrow")}` : t("planTitle"))}</b><span>${esc(head)}</span></div><ol>${rows}</ol>${note ? `<span class="note">${esc(note)}</span>` : ""}`);
     }
+    _nextSleep(now) {
+      this._planHtml();
+      const pl = this._planned;
+      if (!pl) return "";
+      const nap = pl.naps.find((n) => n.a > now - 10 * 60000);
+      const W = 10 * 60000;
+      if (nap) return t("nextNap", { a: hm(Math.max(now, nap.a - W)), b: hm(nap.a + W) });
+      return Number.isFinite(pl.bed) && pl.bed > now ? t("nextBed", { t: hm(pl.bed) }) : "";
+    }
     async _start() {
       // Start once per connection; hass updates arrive constantly and must not re-fetch.
       if (!this._hass || this._started) return;
@@ -1002,6 +1011,9 @@
         const w = this._lastWake();
         headline = w === null ? t("awakeShort") : `${t("awakeShort")} · ${dur((now - w) / 60000)}`;
         since = w === null ? t("noSleepYet") : t("sinceClock", { t: hm(w) });
+        // With the sleep plan on: when the next nap should start, as a window of ±10 minutes.
+        const next = ready ? this._nextSleep(now) : null;
+        if (next) since += ` · ${next}`;
       }
 
       const segs = ready ? segmentsOfDay(this._sleep, today, now) : [];

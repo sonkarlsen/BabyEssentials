@@ -5,10 +5,12 @@
         "title": "Sett opp BabyEssentials",
         "description": "En lokal dagbok for søvn og flasker. Alt lagres i Home Assistant og er med i sikkerhetskopiene dine.",
         "data": {
-          "name": "Navn"
+          "name": "Navn",
+          "birth_date": "Fødselsdato"
         },
         "data_description": {
-          "name": "Vises på kortet og enheten. Blir værende i din Home Assistant."
+          "name": "Vises på kortet og enheten. Blir værende i din Home Assistant.",
+          "birth_date": "Valgfritt. Brukes av søvnplanen så lurer og våkenvinduer passer alderen."
         }
       }
     },

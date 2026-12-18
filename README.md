@@ -19,7 +19,7 @@ BabyEssentials was called BabyEs before version 0.3.1. Its id in Home Assistant 
 
 1. In HACS, open **⋮ → Custom repositories**, add `https://github.com/sonkarlsen/BabyEssentials` with type **Integration**.
 2. Install **BabyEssentials** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → BabyEssentials**. Enter a name (shown on the card).
+3. Go to **Settings → Devices & services → Add integration → BabyEssentials**. Enter a name (shown on the card) and, if you like, the birth date (used by the sleep plan).
 
 The dashboard card is served by the integration, so no dashboard resource is needed. Add it to a dashboard:
 
@@ -116,7 +116,7 @@ BabyEssentials het BabyEs før versjon 0.3.1. ID-en i Home Assistant er fortsatt
 
 1. I HACS: **⋮ → Egendefinerte repositorier**, legg til `https://github.com/sonkarlsen/BabyEssentials` med type **Integrasjon**.
 2. Installer **BabyEssentials** og start Home Assistant på nytt.
-3. Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → BabyEssentials**. Skriv inn et navn (vises på kortet).
+3. Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → BabyEssentials**. Skriv inn et navn (vises på kortet) og gjerne fødselsdatoen (brukes av søvnplanen).
 
 Kortet leveres av integrasjonen, så du trenger ikke legge til en ressurs. Legg det i dashbordet:
 

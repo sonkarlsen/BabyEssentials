@@ -26,9 +26,13 @@ class BabyEssentialsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is not None:
             name = _name(user_input.get(CONF_NAME))
-            return self.async_create_entry(title=name, data={CONF_NAME: name})
+            options = {CONF_NAME: name, CONF_BEDTIME: DEFAULT_BEDTIME, CONF_GRADUAL: True}
+            if birth := parse_date(user_input.get(CONF_BIRTH_DATE)):
+                options[CONF_BIRTH_DATE] = birth.isoformat()
+            return self.async_create_entry(title=name, data={CONF_NAME: name}, options=options)
         return self.async_show_form(step_id="user", data_schema=vol.Schema({
             vol.Required(CONF_NAME, default=DEFAULT_NAME): str,
+            vol.Optional(CONF_BIRTH_DATE): DateSelector(),
         }))
 
     @staticmethod

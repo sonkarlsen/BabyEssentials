@@ -5,10 +5,12 @@
         "title": "Set up BabyEssentials",
         "description": "A local sleep and bottle diary. Everything is stored in Home Assistant and included in your backups.",
         "data": {
-          "name": "Name"
+          "name": "Name",
+          "birth_date": "Birth date"
         },
         "data_description": {
-          "name": "Shown on the card and the device. Stays in your Home Assistant."
+          "name": "Shown on the card and the device. Stays in your Home Assistant.",
+          "birth_date": "Optional. Used by the sleep plan to keep naps and wake windows right for the age."
         }
       }
     },

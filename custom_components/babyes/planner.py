@@ -21,11 +21,16 @@ NIGHT_STARTS_BEFORE = time(7, 0)   # a sleep starting before this belongs to the
 MORNING_LATEST = time(11, 0)       # the night has ended by now
 BEDTIME_EARLIEST = time(17, 0)     # night sleep starts after this ...
 NIGHT_MIN = timedelta(hours=3)     # ... and lasts at least this long
+NIGHT_GAP = timedelta(minutes=75)  # longest time awake that still belongs to the night
 DEFAULT_NAP_MIN = 45
 SHIFT_STEP_MIN = 15          # gradual change of bedtime per evening
 SHORT_NAP_MIN = 40           # a nap shorter than this makes the next wake window shorter ...
 SHORT_NAP_FACTOR = 0.85      # ... by this much, so a short napper is not overtired
 DEFAULT_WAKE = time(7, 0)    # used when there is no history at all
+LONG_NAP_MIN = 75            # a nap this long counts as the day's long nap
+LONG_NAP_MAX = 150           # never plan a single nap longer than this
+LONG_NAP_AIM = time(12, 30)  # the long nap is placed as close to midday as the windows allow
+LONG_NAP_EARLIEST, LONG_NAP_LATEST = time(10, 0), time(15, 0)
 SHIFT_THRESHOLD_MIN = 20     # typical bedtime this much later than the target: suggest shifting
 MAX_NAPS = 6
 
@@ -130,11 +135,27 @@ def _morning_wake(iv, day: date, tz: tzinfo) -> datetime | None:
 
 
 def _bedtime(iv, day: date, tz: tzinfo) -> datetime | None:
-    """Start of the first long sleep in the evening."""
+    """Start of the night: the first evening sleep after which she is mostly asleep until morning.
+
+    A night often has a wake-up or two, so the first stretch alone can be short.
+    """
     lo = _at(day, BEDTIME_EARLIEST, tz)
     hi = _at(day + timedelta(days=1), time(2, 0), tz)
+    morning = _at(day + timedelta(days=1), MORNING_LATEST, tz)
     for s, e, ongoing in iv:
-        if lo <= s <= hi and (e - s >= NIGHT_MIN or ongoing and s >= _at(day, time(19, 0), tz)):
+        if not lo <= s <= hi:
+            continue
+        if ongoing:
+            return s if s >= _at(day, time(19, 0), tz) else None
+        if e - s >= NIGHT_MIN:
+            return s
+        wake = _morning_wake(iv, day + timedelta(days=1), tz) or morning
+        span = (wake - s).total_seconds()
+        night = sorted((max(a, s), min(b, wake)) for a, b, _ in iv if a < wake and b > s)
+        slept = sum(((b - a).total_seconds() for a, b in night), 0.0)
+        # Awake no more than NIGHT_GAP at a time: a feed or a cry, not an evening up after a late nap.
+        gaps = [(night[i + 1][0] - night[i][1]) for i in range(len(night) - 1)]
+        if span >= 4 * 3600 and slept / span >= 0.75 and all(g <= NIGHT_GAP for g in gaps):
             return s
     return None
 
@@ -187,39 +208,54 @@ def _spread(awake_minutes: float, expected: list[float]) -> list[float]:
     return [awake_minutes * w / total for w in expected] if total > 0 else []
 
 
-def _choose(anchor: datetime, bedtime: datetime, done: int, nap_len: float, last_nap_len: float,
-            first: float, last: float, usual_naps: int,
-            nap_range: list[int] | None = None, window_range: list[int] | None = None,
-            short_nap: bool = False) -> tuple[int, list[float]] | None:
-    """Pick how many more naps fit best, scored against the usual windows and the age's limits."""
+def _choose(anchor: datetime, bedtime: datetime, done: int, stats: dict, short_nap: bool = False,
+            long_pending: bool = False) -> tuple[int, list[float], list[float]] | None:
+    """Pick how many more naps fit best (and where the long one goes), scored against the usual
+    windows and the age's limits. Returns (naps, wake windows, nap lengths)."""
+    first, last, usual_naps = stats["first"], stats["last"], stats["naps"]
+    nap_range, window_range = stats.get("nap_range"), stats.get("window_range")
+    short, last_short, long_len = stats["nap"], stats["last_nap"], stats.get("long")
     best = None
     available = _minutes(bedtime - anchor)
+    aim = _at(anchor.date(), LONG_NAP_AIM, anchor.tzinfo)
+    earliest = _at(anchor.date(), LONG_NAP_EARLIEST, anchor.tzinfo)
+    latest = _at(anchor.date(), LONG_NAP_LATEST, anchor.tzinfo)
     for more in range(0, MAX_NAPS - done + 1):
         total = done + more
-        sleep = 0.0 if more == 0 else nap_len * (more - 1) + last_nap_len
-        awake = available - sleep
-        if awake <= 0:
-            break
-        expected = _expected_windows(first, last, total)[done:]
-        if short_nap:
-            expected[0] *= SHORT_NAP_FACTOR
-        planned = _spread(awake, expected)
-        score = sum(abs(p - e) / e for p, e in zip(planned, expected)) / len(expected)
-        if window_range:
-            lo, hi = window_range
-            # Every window outside the age's range counts heavily: too short and she won't sleep,
-            # too long and she is overtired.
-            score += sum(2 * max(0, lo - p) / lo + 6 * max(0, p - hi) / hi for p in planned)
-        score += 0.05 * abs(total - usual_naps)  # prefer the usual number of naps on a tie
-        if nap_range and not nap_range[0] <= total <= nap_range[1] + 1:
-            score += 0.5  # outside what is usual for the age (one extra catnap is fine)
-        if best is None or score < best[0]:
-            best = (score, more, planned)
-    return None if best is None else (best[1], best[2])
+        for j in (range(more) if long_pending and long_len and more else [None]):
+            lens = [short] * more
+            if more >= 2:
+                lens[-1] = last_short
+            if j is not None:
+                lens[j] = long_len
+            awake = available - sum(lens)
+            if awake <= 0:
+                continue
+            expected = _expected_windows(first, last, total)[done:]
+            if short_nap:
+                expected[0] *= SHORT_NAP_FACTOR
+            planned = _spread(awake, expected)
+            score = sum(abs(p - e) / e for p, e in zip(planned, expected)) / len(expected)
+            if window_range:
+                lo, hi = window_range
+                # Every window outside the age's range counts heavily: too short and she won't sleep,
+                # too long and she is overtired.
+                score += sum(2 * max(0, lo - p) / lo + 6 * max(0, p - hi) / hi for p in planned)
+            score += 0.05 * abs(total - usual_naps)  # prefer the usual number of naps on a tie
+            if nap_range and not nap_range[0] <= total <= nap_range[1] + 1:
+                score += 0.5  # outside what is usual for the age (one extra catnap is fine)
+            if j is not None:
+                start = anchor + timedelta(minutes=sum(planned[:j + 1]) + sum(lens[:j]))
+                score += abs((start - aim).total_seconds()) / 3600 * 0.15
+                if not earliest <= start <= latest:
+                    score += 0.6
+            if best is None or score < best[0]:
+                best = (score, more, planned, lens)
+    return None if best is None else (best[1], best[2], best[3])
 
 
 def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: time = time(21, 0),
-               days: int = DAYS, birth: date | None = None, gradual: bool = True) -> dict:
+               days: int = DAYS, birth: date | None = None, gradual: bool = False) -> dict:
     now = now.astimezone(tz)
     today = now.date()
     iv = _intervals(records, now, tz, _at(today - timedelta(days=days + 1), time(0, 0), tz))
@@ -233,9 +269,14 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
         return _from_age(iv, now, tz, bedtime_clock, guide, history)
     basis = "history+age" if guide else "history"
 
-    all_naps = [n for d in history for n in d["naps"]]
-    nap_len = median(all_naps) if all_naps else DEFAULT_NAP_MIN
-    last_naps = [d["naps"][-1] for d in history if len(d["naps"]) >= 2]
+    # One long nap a day? Then plan it as such (near midday), and the others short.
+    longest = [max(d["naps"]) for d in history if d["naps"]]
+    long_days = [n for n in longest if n >= LONG_NAP_MIN]
+    long_len = min(LONG_NAP_MAX, median(long_days)) if len(long_days) * 2 >= len(history) else None
+    others = [n for d in history for n in (sorted(d["naps"])[:-1] if long_len and d["naps"] and max(d["naps"]) >= LONG_NAP_MIN
+                                            else d["naps"]) if n >= 15]  # a few minutes in the pram is no nap
+    nap_len = median(others) if others else DEFAULT_NAP_MIN
+    last_naps = [d["naps"][-1] for d in history if len(d["naps"]) >= 2 and d["naps"][-1] < LONG_NAP_MIN]
     last_nap_len = min(nap_len, median(last_naps)) if last_naps else nap_len
     usual_naps = round(median(len(d["naps"]) for d in history))
     first_w = median(d["windows"][0] for d in history)
@@ -251,9 +292,10 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
     # Age: keep the plan inside the usual range for the baby's age, as close to their own pattern as that allows.
     age_advice = []
     if guide:
-        n_mid = sum(guide["naps"]) / 2
-        nap_len = min(nap_len, guide["day_sleep_minutes"][1] / max(1, n_mid))
-        last_nap_len = min(last_nap_len, nap_len)
+        if not long_len:
+            n_mid = sum(guide["naps"]) / 2
+            nap_len = min(nap_len, guide["day_sleep_minutes"][1] / max(1, n_mid))
+            last_nap_len = min(last_nap_len, nap_len)
         lo, hi = guide["wake_window_minutes"]
         first_w, last_w = _clamp(first_w, lo, hi), _clamp(last_w, lo, hi)
         if last_w < first_w:
@@ -270,14 +312,15 @@ def build_plan(records: list[dict], now: datetime, tz: tzinfo, bedtime_clock: ti
             age_advice.append({"code": "total_sleep_for_age", "minutes": round(total_sleep),
                                "range_hours": guide["total_sleep_hours"]})
 
-    stats = {"nap": nap_len, "last_nap": last_nap_len, "naps": usual_naps, "first": first_w, "last": last_w,
-             "nap_range": guide["naps"] if guide else None,
+    stats = {"nap": nap_len, "last_nap": last_nap_len, "long": long_len, "naps": usual_naps, "first": first_w,
+             "last": last_w, "nap_range": guide["naps"] if guide else None,
              "window_range": guide["wake_window_minutes"] if guide else None}
-    last_bed = history[-1]["bedtime"] if history[-1]["date"] == (today - timedelta(days=1)).isoformat() else typical_bed
+    last_bed = typical_bed  # gradual moves from the usual bedtime, not from one odd night
     return _finish(iv, now, tz, bedtime_clock, stats, typical_wake, typical_bed, last_bed, gradual, guide,
                    age_advice, history, basis, observed,
                    {"wake": _clock(typical_wake), "bedtime": _clock(typical_bed), "naps": usual_naps,
-                    "nap_minutes": round(nap_len), "day_sleep_minutes": round(day_sleep),
+                    "nap_minutes": round(nap_len), "long_nap_minutes": round(long_len) if long_len else None,
+                    "day_sleep_minutes": round(day_sleep),
                     "first_wake_window_minutes": round(first_w), "last_wake_window_minutes": round(last_w)})
 
 
@@ -289,7 +332,7 @@ def _from_age(iv, now, tz, bedtime_clock, guide, history) -> dict:
     day_sleep = sum(guide["day_sleep_minutes"]) / 2
     nap_len = day_sleep / max(1, naps)
     first_w, last_w = lo + (hi - lo) * 0.2, lo + (hi - lo) * 0.7
-    stats = {"nap": nap_len, "last_nap": nap_len * 0.75 if naps >= 3 else nap_len, "naps": naps,
+    stats = {"nap": nap_len, "last_nap": nap_len * 0.75 if naps >= 3 else nap_len, "long": None, "naps": naps,
              "first": first_w, "last": last_w, "nap_range": guide["naps"], "window_range": [lo, hi]}
     wake = _at(today, DEFAULT_WAKE, tz)
     bed = _at(today, bedtime_clock, tz)
@@ -345,16 +388,23 @@ def _finish(iv, now, tz, bedtime_clock, stats, typical_wake, typical_bed, last_b
         wake_time = anchor
         bed = _bedtime_for(day, today, bedtime_clock, last_bed, gradual, tz)
         short = False
+        long_done = False
+        long_len = stats.get("long")
         if day == today:
             for s, e, ongoing in iv:
                 if anchor <= s < bed:
-                    end = max(s + timedelta(minutes=nap_len), now) if ongoing else e
+                    middayish = _at(day, LONG_NAP_EARLIEST, tz) <= s <= _at(day, LONG_NAP_LATEST, tz)
+                    expect = long_len if long_len and not long_done and (middayish or _minutes(now - s) >= LONG_NAP_MIN) else nap_len
+                    end = max(s + timedelta(minutes=expect), now) if ongoing else e
+                    if long_len and _minutes(end - s) >= LONG_NAP_MIN or (ongoing and expect == long_len):
+                        long_done = True
                     items.append({"start": s, "end": end, "status": "ongoing" if ongoing else "done"})
                     anchor = end
                     short = not ongoing and _minutes(e - s) < SHORT_NAP_MIN
-                    if ongoing and _minutes(now - s) > max(120, nap_len * 1.6):
+                    if ongoing and _minutes(now - s) > max(LONG_NAP_MAX if long_len else 120, nap_len * 1.6):
                         long_nap = _minutes(now - s)
-        plans.append(_day_plan(day, anchor, wake_time, wake_status, items, tz, bed, {**stats, "short": short}, now))
+        plans.append(_day_plan(day, anchor, wake_time, wake_status, items, tz, bed,
+                               {**stats, "short": short, "long_pending": bool(long_len) and not long_done}, now))
 
     upcoming = [(n, p) for p in plans for n in p["naps"] if n["status"] == "planned" and _parse(n["start"]) > now]
     if upcoming and _parse(upcoming[0][0]["start"]) < _parse(plans[0]["bedtime"]):
@@ -411,17 +461,16 @@ def _day_plan(day: date, anchor: datetime, wake_time: datetime, wake_status: str
     """Fill the rest of one day with naps so the last wake window ends at bedtime."""
     done = len(items)
     windows: list[int] = []
-    chosen = _choose(anchor, bedtime, done, stats["nap"], stats["last_nap"], stats["first"], stats["last"],
-                     stats["naps"], stats["nap_range"], stats.get("window_range"), stats.get("short", False))
+    chosen = _choose(anchor, bedtime, done, stats, stats.get("short", False), stats.get("long_pending", False))
     if chosen:
-        more, planned = chosen
+        more, planned, lens = chosen
         point = anchor
         for i, window in enumerate(planned):
             start = _round(point + timedelta(minutes=window))
             windows.append(_minutes(start - point) if i < more else _minutes(bedtime - point))
             point = start
             if i < more:
-                length = stats["last_nap"] if i == more - 1 else stats["nap"]
+                length = lens[i]
                 end = _round(point + timedelta(minutes=length))
                 # A planned nap that has passed without being logged is shown as missed.
                 items.append({"start": point, "end": end,

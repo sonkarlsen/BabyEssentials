@@ -23,8 +23,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Name", "bedtime": "Target bedtime", "birth_date": "Birth date", "gradual": "Move bedtime gradually" },
-        "data_description": { "gradual": "Moves bedtime 15 minutes per evening from last night's towards the target, instead of all at once.", "birth_date": "Optional. Keeps the sleep plan inside the usual ranges for the age.", "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
+        "data": { "name": "Name", "bedtime": "Target bedtime", "birth_date": "Birth date", "gradual_bedtime": "Move bedtime gradually" },
+        "data_description": { "gradual_bedtime": "Moves bedtime 15 minutes per evening from the usual bedtime towards the target, instead of all at once.", "birth_date": "Optional. Keeps the sleep plan inside the usual ranges for the age.", "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
       }
     }
   },

@@ -57,7 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     bedtime = entry.options.get(CONF_BEDTIME) or DEFAULT_BEDTIME
     hass.data.setdefault(DOMAIN, {})["runtime"] = {"diary": diary, "name": name, "bedtime": bedtime,
                                                 "birth_date": entry.options.get(CONF_BIRTH_DATE),
-                                                "gradual": entry.options.get(CONF_GRADUAL, True), "entry": entry}
+                                                "gradual": entry.options.get(CONF_GRADUAL, False), "entry": entry}
 
     @callback
     def _midnight(_now) -> None:

@@ -16,4 +16,4 @@ def sleep_plan(runtime: dict, bedtime=None) -> dict:
     """Plan for the next two days from the last 7 days of sleep. Reads only."""
     clock = parse_clock(bedtime or runtime.get("bedtime") or DEFAULT_BEDTIME, parse_clock(DEFAULT_BEDTIME))
     return build_plan(runtime["diary"].sleep, dt_util.now(), dt_util.get_default_time_zone(), clock,
-                      birth=parse_date(runtime.get("birth_date")), gradual=runtime.get("gradual", True))
+                      birth=parse_date(runtime.get("birth_date")), gradual=runtime.get("gradual", False))

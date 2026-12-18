@@ -23,8 +23,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Navn", "bedtime": "Ønsket leggetid", "birth_date": "Fødselsdato", "gradual": "Flytt leggetiden gradvis" },
-        "data_description": { "gradual": "Flytter leggetiden 15 minutter per kveld fra gårsdagens mot ønsket tid, i stedet for alt på en gang.", "birth_date": "Valgfritt. Holder søvnplanen innenfor det som er vanlig for alderen.", "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
+        "data": { "name": "Navn", "bedtime": "Ønsket leggetid", "birth_date": "Fødselsdato", "gradual_bedtime": "Flytt leggetiden gradvis" },
+        "data_description": { "gradual_bedtime": "Flytter leggetiden 15 minutter per kveld fra den vanlige leggetiden mot ønsket tid, i stedet for alt på en gang.", "birth_date": "Valgfritt. Holder søvnplanen innenfor det som er vanlig for alderen.", "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
       }
     }
   },

@@ -2,6 +2,14 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.7.1
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card
+- The sleep plan now sits inside the timeline, so **Show timeline** shows or hides both. Planned naps are drawn on the timeline as dashed blocks, with a mark at bedtime.
+- In the history, the 24-hour dial on the Sleep tab shows today's recommended naps still to come as dashed arcs, and bedtime as a mark, when the sleep plan is switched on.
+
 ## 0.7.0
 
 Restart needed: **yes**, once, to add the new sensor and service.

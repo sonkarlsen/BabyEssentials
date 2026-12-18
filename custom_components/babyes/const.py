@@ -1,7 +1,7 @@
 """Constants for BabyEssentials."""
 
 DOMAIN = "babyes"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 STORAGE_KEY = "babyes.diary"
 STORAGE_VERSION = 1
@@ -12,6 +12,8 @@ MAX_SLEEP_NOTE = 500
 
 CONF_NAME = "name"
 DEFAULT_NAME = "Baby"
+CONF_BEDTIME = "bedtime"
+DEFAULT_BEDTIME = "21:00"
 
 FRONTEND_URL = "/babyes_frontend"
 CARD_FILE = "babyes-card.js"

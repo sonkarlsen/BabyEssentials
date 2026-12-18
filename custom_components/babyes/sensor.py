@@ -8,13 +8,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import UnitOfTime, UnitOfVolume
+from homeassistant.core import callback
+from homeassistant.helpers.event import async_track_time_interval
 
 from .entity import BabyEssentialsEntity
-from .runtime import get_runtime
+from .runtime import get_runtime, sleep_plan
 from .status import lang_of, status
 from .store import Diary, parse, utcnow
 
@@ -78,7 +80,55 @@ SPECS = (
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     runtime = get_runtime(hass)
-    async_add_entities([*(BabyEssentialsSensor(runtime, spec) for spec in SPECS), StatusSensor(runtime, "status")])
+    async_add_entities([*(BabyEssentialsSensor(runtime, spec) for spec in SPECS), StatusSensor(runtime, "status"),
+                        SleepPlanSensor(runtime, "sleep_plan")])
+
+
+class SleepPlanSensor(BabyEssentialsEntity, SensorEntity):
+    """When the next sleep should start (nap or bedtime), with the plan for two days as attributes.
+
+    Built from the last 7 days in the diary so night sleep starts at the bedtime set in the
+    integration's options (21:00 by default). Recalculated on every change to the diary and
+    every 5 minutes, so it moves on as the day goes.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, runtime: dict, key: str) -> None:
+        super().__init__(runtime, key)
+        self._runtime = runtime
+        self._plan: dict = {}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_track_time_interval(self.hass, self._tick, timedelta(minutes=5)))
+
+    @callback
+    def _tick(self, _now) -> None:
+        self._refresh()
+
+    @callback
+    def _refresh(self) -> None:
+        self._plan = {}
+        self.async_write_ha_state()
+
+    def _current(self) -> dict:
+        if not self._plan:
+            self._plan = sleep_plan(self._runtime)
+        return self._plan
+
+    @property
+    def native_value(self):
+        plan = self._current()
+        return parse(plan["next"]["start"]) if plan.get("ready") else None
+
+    @property
+    def extra_state_attributes(self):
+        plan = self._current()
+        if not plan.get("ready"):
+            return plan
+        return {"next_kind": plan["next"]["kind"], "next_clock": plan["next"]["clock"], **plan}
 
 
 class StatusSensor(BabyEssentialsEntity, SensorEntity):

@@ -21,7 +21,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Name" }
+        "data": { "name": "Name", "bedtime": "Target bedtime" },
+        "data_description": { "bedtime": "When night sleep should start. The sleep plan spreads naps so the last wake window ends then." }
       }
     }
   },
@@ -41,7 +42,8 @@
       "feeds_today": { "name": "Number of bottles today" },
       "feed_week": { "name": "Bottles this week" },
       "feeds_week": { "name": "Number of bottles this week" },
-      "status": { "name": "Status" }
+      "status": { "name": "Status" },
+      "sleep_plan": { "name": "Sleep plan" }
     },
     "switch": {
       "sleep": { "name": "Sleep" }
@@ -58,6 +60,13 @@
     "stop_sleep": {
       "name": "Stop sleep",
       "description": "Ends the ongoing sleep period now."
+    },
+    "get_sleep_plan": {
+      "name": "Get sleep plan",
+      "description": "Plans naps for the next two days from the last 7 days of sleep, so night sleep starts at the target bedtime. Changes nothing.",
+      "fields": {
+        "bedtime": { "name": "Bedtime", "description": "Overrides the target bedtime from the options." }
+      }
     },
     "add_feed": {
       "name": "Add bottle",

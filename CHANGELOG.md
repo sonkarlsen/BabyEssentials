@@ -2,6 +2,18 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.7.0
+
+Restart needed: **yes**, once, to add the new sensor and service.
+
+### Sleep plan
+- New **Sleep plan** sensor. It looks at the last 7 complete days in the diary: when the baby usually wakes, how many naps they take, how long a nap lasts and how long they are awake between sleeps (the wake windows, which grow through the day). It then spreads the naps so the last wake window ends at the target bedtime, for today and tomorrow.
+- The sensor's state is when the next sleep should start (a nap, or bedtime). Its attributes hold the whole plan: each nap with start, end, length and whether it is done, ongoing or planned, the wake windows, the typical day from the last 7 days and a few hints, such as how far the usual bedtime is from the target and a gentler bedtime for tonight if you prefer to move it 15 minutes at a time.
+- The plan follows the day: it is calculated again when a sleep starts or stops, and every 5 minutes.
+- Set the **target bedtime** under **Settings → Devices & services → BabyEssentials → Configure**. It is 21:00 by default.
+- New service `babyes.get_sleep_plan` returns the same plan (optionally for another bedtime), and the card's WebSocket API has `babyes/plan`.
+- A plan needs at least 3 complete days with a morning wake and an evening bedtime in the diary. The plan only reads the diary and changes nothing. It is drawn from the baby's own pattern and is not medical advice.
+
 ## 0.6.0
 
 Restart needed: **yes**, once, to add the new entities.

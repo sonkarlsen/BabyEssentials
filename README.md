@@ -63,11 +63,22 @@ Widgets refresh only every so often, so the status includes the clock time ("sin
 2. Run it once. Enter your Home Assistant address and a long-lived access token (Profile → Security). They are kept in the iOS Keychain.
 3. Add a Scriptable widget, edit it and choose the script.
 
+## Sleep plan
+
+The **Sleep plan** sensor suggests when to nap and for how long, so night sleep starts at your target bedtime (21:00 by default; change it under **Configure** on the integration). It uses the last 7 complete days in the diary: the usual morning wake, number of naps, nap length and wake windows. The naps are spread so the wake windows keep growing through the day, like they usually do, and the last one ends at bedtime. The plan covers today and tomorrow and moves along when you start or stop a sleep.
+
+- State: when the next sleep should start (nap or bedtime).
+- Attributes: `next_kind`, `next_clock`, `days` (per day: `wake`, `naps` with `start_clock`, `end_clock`, `minutes`, `status` done/ongoing/planned, `wake_windows`, `bedtime`), `typical`, `advice`, `history` (the 7 days it is based on).
+- `babyes.get_sleep_plan` returns the same plan, optionally for another `bedtime`.
+
+It needs at least 3 complete days in the diary. It is a suggestion drawn from your baby's own pattern, not medical advice.
+
 ## Services
 
 - `babyes.start_sleep` (optional `start`)
 - `babyes.stop_sleep`
 - `babyes.add_feed` (`breast_milk_ml`, `formula_ml`, optional `timestamp`, `note`)
+- `babyes.get_sleep_plan` (optional `bedtime`), returns the sleep plan
 
 ## Theming, language and clock
 
@@ -107,6 +118,12 @@ step: 5
 ```
 
 Oppdateringer vises i HACS. Oppdateringer som bare endrer kortet, får du ved å laste dashbordet på nytt. Oppdateringer som endrer integrasjonen, krever omstart av Home Assistant; [endringsloggen](CHANGELOG.md) sier hvilke.
+
+### Søvnplan
+
+Sensoren **Søvnplan** foreslår når babyen bør sove og hvor lenge, så nattesøvnen starter ved ønsket leggetid (21:00 som standard, endres under **Konfigurer** på integrasjonen). Den bruker de siste 7 hele dagene i dagboka: vanlig tid for å våkne, antall lurer, lengden på lurene og våkenvinduene. Lurene fordeles så våkenvinduene blir lengre utover dagen, slik de pleier, og det siste slutter ved leggetid. Planen gjelder i dag og i morgen og flytter seg når du starter eller stopper en søvn.
+
+Tilstanden er når neste søvn bør starte (lur eller leggetid). Hele planen ligger i attributtene, og `babyes.get_sleep_plan` gir den samme planen. Planen trenger minst 3 hele dager i dagboka. Den er et forslag ut fra babyens eget mønster, ikke medisinske råd.
 
 ### Tema, språk og klokke
 

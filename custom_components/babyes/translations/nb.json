@@ -21,7 +21,8 @@
     "step": {
       "init": {
         "title": "BabyEssentials",
-        "data": { "name": "Navn" }
+        "data": { "name": "Navn", "bedtime": "Ønsket leggetid" },
+        "data_description": { "bedtime": "Når nattesøvnen skal starte. Søvnplanen fordeler lurene så det siste våkenvinduet slutter da." }
       }
     }
   },
@@ -41,7 +42,8 @@
       "feeds_today": { "name": "Antall flasker i dag" },
       "feed_week": { "name": "Flaske denne uken" },
       "feeds_week": { "name": "Antall flasker denne uken" },
-      "status": { "name": "Status" }
+      "status": { "name": "Status" },
+      "sleep_plan": { "name": "Søvnplan" }
     },
     "switch": {
       "sleep": { "name": "Søvn" }
@@ -58,6 +60,13 @@
     "stop_sleep": {
       "name": "Stopp søvn",
       "description": "Avslutter den pågående søvnperioden nå."
+    },
+    "get_sleep_plan": {
+      "name": "Hent søvnplan",
+      "description": "Planlegger lurer de neste to dagene ut fra søvnen de siste 7 dagene, så nattesøvnen starter ved ønsket leggetid. Endrer ingenting.",
+      "fields": {
+        "bedtime": { "name": "Leggetid", "description": "Overstyrer ønsket leggetid fra innstillingene." }
+      }
     },
     "add_feed": {
       "name": "Ny flaske",

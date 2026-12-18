@@ -32,3 +32,9 @@ add_feed:
     note:
       selector:
         text:
+
+get_sleep_plan:
+  fields:
+    bedtime:
+      selector:
+        time:

@@ -6,13 +6,13 @@ try:
 except ImportError:
     import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, MAX_FEED_NOTE, MAX_ML
-from .runtime import get_runtime
+from .runtime import get_runtime, sleep_plan
 from .store import DiaryError, iso
 
 
@@ -54,6 +54,14 @@ def async_register_services(hass: HomeAssistant) -> None:
         except DiaryError as err:
             raise _fail(err) from err
 
+    async def get_sleep_plan(call: ServiceCall) -> ServiceResponse:
+        _diary(hass)
+        bedtime = call.data.get("bedtime")
+        return sleep_plan(get_runtime(hass), bedtime.strftime("%H:%M") if bedtime else None)
+
+    hass.services.async_register(DOMAIN, "get_sleep_plan", get_sleep_plan,
+                                 vol.Schema({vol.Optional("bedtime"): cv.time}),
+                                 supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "start_sleep", start_sleep,
                                  vol.Schema({vol.Optional("start"): cv.datetime}))
     hass.services.async_register(DOMAIN, "stop_sleep", stop_sleep, vol.Schema({}))

@@ -6,9 +6,10 @@ A local sleep and bottle diary for Home Assistant, with a dashboard card.
 English and Norwegian (bokmål). [Norsk nedenfor](#norsk).
 
 - Start and stop sleep, register bottles (breast milk and formula), edit and delete entries. Tap an amount to type it, and change the start of a sleep you started late straight from the message after **Start sleep**.
+- Three cards to choose from in the visual editor: [compact, normal and full](#the-three-cards), with the camera built in if you want.
 - The card shows how long the baby has slept or been awake, today's sleep and bottles, and an optional 24-hour timeline of sleep and bottles ("Show timeline").
 - History with a 24-hour dial, week overview and 7-day charts. Browse earlier weeks, tap a bar to see that day's breast milk and formula, and swipe to switch between Sleep and Bottles.
-- Export sleep, bottles or both for any period to a CSV file, or copy it as text, from the Export tab in the history.
+- Export sleep, bottles or both for any period to a CSV file, or copy it as text, from the history.
 - Follows your Home Assistant profile: language, 12/24-hour clock, and the colours of your theme (light and dark).
 - Entities and services for automations.
 - Everything is stored locally in Home Assistant (`/config/.storage/babyes.diary`) and included in backups. Nothing is sent anywhere.
@@ -25,10 +26,26 @@ The dashboard card is served by the integration, so no dashboard resource is nee
 
 ```yaml
 type: custom:babyes-card
+layout: normal  # compact, normal or full (optional, compact by default)
 step: 5        # ml per tap (optional)
 sleep_plan: true  # show the sleep plan (optional, off by default)
 name: Baby     # optional, overrides the name from the integration
+camera: camera.nursery  # optional, for normal and full
 ```
+
+### The three cards
+
+Choose the card in the visual editor, or with `layout`:
+
+<p align="center"><img src="images/cards.png" alt="The compact, normal and full cards side by side"></p>
+
+| Card | `layout` | What it shows |
+|---|---|---|
+| Compact | `compact` | A small card with the status, today's sleep and bottles, and a timeline you can show or hide. The default. |
+| Normal | `normal` | The day as a sky with sleep, bottles and planned naps, or the camera while it is on. Tap the time to open the history. |
+| Full | `full` | Normal, with a log of sleep and bottles you can filter and edit. Beside the card on wide screens, below it on phones. |
+
+With a `camera`, Normal and Full show the live picture while the camera is on, and the sky while it is off. The sound starts off. Volume and 180° rotation are remembered on each device.
 
 Updates show up in HACS. Updates that only change the card take effect when you reload the dashboard. Updates that change the integration need a restart of Home Assistant; the [changelog](CHANGELOG.md) says which.
 
@@ -103,9 +120,10 @@ Animations respect the "reduce motion" setting of your device.
 En lokal dagbok for søvn og flasker i Home Assistant, med eget dashbordkort.
 
 - Start og stopp søvn, registrer flasker (brystmelk og MME), rediger og slett. Trykk på en mengde for å skrive den inn, og endre starttiden på en søvn du startet for sent rett fra meldingen etter **Start søvn**.
+- Tre kort å velge mellom i den visuelle editoren: kompakt, normal og full, med kamera innebygd om du vil.
 - Kortet viser hvor lenge babyen har sovet eller vært våken, dagens søvn og flasker, og en tidslinje for døgnet som du kan vise eller skjule («Vis tidslinje»).
 - Historikk med døgnur, ukeoversikt og grafer for de siste 7 dagene. Bla tilbake til tidligere uker, trykk på en søyle for å se brystmelk og MME den dagen, og sveip for å bytte mellom Søvn og Flaske.
-- Eksporter søvn, flasker eller begge for en valgfri periode til en CSV-fil, eller kopier som tekst, fra fanen Eksport i historikken.
+- Eksporter søvn, flasker eller begge for en valgfri periode til en CSV-fil, eller kopier som tekst, fra historikken.
 - Følger profilen din i Home Assistant: språk, 12/24-timersklokke og fargene i temaet ditt (lyst og mørkt).
 - Entiteter og tjenester til automasjoner.
 - Alt lagres lokalt i Home Assistant (`/config/.storage/babyes.diary`) og er med i sikkerhetskopiene. Ingenting sendes noe sted.
@@ -122,8 +140,18 @@ Kortet leveres av integrasjonen, så du trenger ikke legge til en ressurs. Legg 
 
 ```yaml
 type: custom:babyes-card
+layout: normal  # compact, normal eller full (valgfritt, compact er standard)
 step: 5
+camera: camera.barnerom  # valgfritt, for normal og full
 ```
+
+Velg kort i den visuelle editoren, eller med `layout`:
+
+- **Kompakt** (`compact`): lite kort med status, dagens søvn og flasker, og en tidslinje du kan vise eller skjule. Dette er standard.
+- **Normal** (`normal`): døgnet som en himmel med søvn, flasker og planlagte lurer, eller kameraet når det er på. Trykk på tiden for å åpne historikken.
+- **Full** (`full`): som normal, med en logg over søvn og flasker som du kan filtrere og redigere. Loggen ligger ved siden av kortet på brede skjermer og under det på mobil.
+
+Med et kamera viser normal og full direktebildet når kameraet er på, og himmelen når det er av. Lyden er av til du slår den på. Volum og 180° rotasjon huskes på hver enhet.
 
 Oppdateringer vises i HACS. Oppdateringer som bare endrer kortet, får du ved å laste dashbordet på nytt. Oppdateringer som endrer integrasjonen, krever omstart av Home Assistant; [endringsloggen](CHANGELOG.md) sier hvilke.
 

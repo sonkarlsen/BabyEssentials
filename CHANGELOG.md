@@ -2,6 +2,17 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.8.0
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card
+- **Three cards to choose from.** Pick **Compact**, **Normal** or **Full** in the card's visual editor (`layout` in YAML). Cards you already have stay as they are: they are now called Compact.
+- **Normal** draws the day as a sky from midnight to midnight, with sleep, bottles and planned naps on the arc, and a sun or moon at the current time. **Start/Stop sleep** and **Bottle** sit in the same card. Tap the time to open the history.
+- **Full** is the same card with a log of sleep and bottles. Tap a line to edit it, filter on sleep or bottles, show yesterday, or add an earlier sleep or bottle. On a wide screen the log sits beside the card.
+- **Camera (optional).** Choose a camera in the editor, and Normal and Full show the live picture while the camera is on, with sound, volume, 180° rotation and a large view. The sound is always off at first. On a tablet in landscape the picture fills most of the screen.
+- In Normal and Full, the history shows the last 7 days with night and day sleep separately, and the export opens in its own pop-up.
+
 ## 0.7.2
 
 Restart needed: **yes**.

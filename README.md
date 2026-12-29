@@ -43,11 +43,11 @@ Choose the card in the visual editor, or with `layout`:
 |---|---|---|
 | Compact | `compact` | A small card with the status, today's sleep and bottles, and a timeline you can show or hide. The default. |
 | Normal | `normal` | The day as a sky with sleep, bottles and planned naps, or the camera while it is on. Tap the time to open the history. |
-| Full | `full` | Normal, with a log of sleep and bottles you can filter and edit. Beside the card on wide screens, below it on phones. |
+| Full | `full` | Normal, with a log of sleep and bottles you can filter and edit. Beside the card on wide screens, below it on phones. Fills a wide section, and shows the last 7 days on a tablet in landscape. |
 
 With a `camera`, Normal and Full show the live picture while the camera is on, and the sky while it is off. The sound starts off. Volume and 180° rotation are remembered on each device.
 
-Updates show up in HACS. Updates that only change the card take effect when you reload the dashboard. Updates that change the integration need a restart of Home Assistant; the [changelog](CHANGELOG.md) says which.
+Updates show up in HACS. HACS asks for a restart of Home Assistant after every update. Restart, then reload the dashboard. The [changelog](CHANGELOG.md) says what is new.
 
 ## Entities
 
@@ -149,11 +149,11 @@ Velg kort i den visuelle editoren, eller med `layout`:
 
 - **Kompakt** (`compact`): lite kort med status, dagens søvn og flasker, og en tidslinje du kan vise eller skjule. Dette er standard.
 - **Normal** (`normal`): døgnet som en himmel med søvn, flasker og planlagte lurer, eller kameraet når det er på. Trykk på tiden for å åpne historikken.
-- **Full** (`full`): som normal, med en logg over søvn og flasker som du kan filtrere og redigere. Loggen ligger ved siden av kortet på brede skjermer og under det på mobil.
+- **Full** (`full`): som normal, med en logg over søvn og flasker som du kan filtrere og redigere. Loggen ligger ved siden av kortet på brede skjermer og under det på mobil. Kortet fyller hele bredden av seksjonen, og viser de siste 7 dagene på et liggende nettbrett.
 
 Med et kamera viser normal og full direktebildet når kameraet er på, og himmelen når det er av. Lyden er av til du slår den på. Volum og 180° rotasjon huskes på hver enhet.
 
-Oppdateringer vises i HACS. Oppdateringer som bare endrer kortet, får du ved å laste dashbordet på nytt. Oppdateringer som endrer integrasjonen, krever omstart av Home Assistant; [endringsloggen](CHANGELOG.md) sier hvilke.
+Oppdateringer vises i HACS. HACS ber om omstart av Home Assistant etter hver oppdatering. Start på nytt, og last så dashbordet på nytt. [Endringsloggen](CHANGELOG.md) sier hva som er nytt.
 
 ### Søvnplan
 

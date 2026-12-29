@@ -2,6 +2,14 @@
 
 Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
 
+## 0.8.1
+
+Restart needed: **no**. Reload the dashboard.
+
+### Card (Normal and Full)
+- **Today's sleep on the front.** The card shows the total since midnight: under the time, or above the next nap when the camera is on.
+- **One total per day in the history.** Night and day sleep are no longer shown separately. Each day has one total, the week has one average, and the chosen day shows its total above the list.
+
 ## 0.8.0
 
 Restart needed: **no**. Reload the dashboard.

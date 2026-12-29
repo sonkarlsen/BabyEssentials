@@ -80,14 +80,14 @@
       planRec: "Anbefaling fra {src}, {t}", planTomorrow: "I morgen", planMissing: "Søvnplan krever BabyEssentials 0.7.0 eller nyere.",
       // normal and full
       sleptFor: "{name} har sovet i", awakeFor: "{name} har vært våken i", statusNow: "Status nå",
-      skyAria: "I dag fra midnatt til midnatt, {d} nattesøvn", yesterdayAt: "i går", yesterday: "I går",
+      skyAria: "I dag fra midnatt til midnatt, {d} søvn", yesterdayAt: "i går", yesterday: "I går",
       planWait: "Søvnplanen er ikke klar ennå", skyNap: "Neste lur {t}", skyBed: "Legging {t}", noMoreNapsToday: "Ingen flere lurer i dag", showPlan: "Vis hele søvnplanen",
       napsLeft1: "1 lur til", napsLeft: "{n} lurer til", noMoreNaps: "Ingen flere lurer", bedAround: "legging ca. {t}", skipped: "hoppet over",
       log: "Logg", logFilter: "Vis i loggen", all: "Alle", nothingToday: "Ingen registreringer i dag", showYesterday: "Vis i går", hideYesterday: "Skjul i går",
       mixed: "blandet", formulaShort: "MME", night: "Natt", morningNap: "Morgenlur",
       add: "Legg til", addPast: "Legg til tidligere", pastSleep: "Søvn som er over", pastSleepHint: "Når babyen sovnet og våknet", pastFeed: "Flaske tidligere", pastFeedHint: "Mengde og tidspunkt",
       exportDiary: "Eksporter dagboka", choose: "Velg", prev7: "Forrige 7 dager", next7: "Neste 7 dager",
-      nightAvg: "Natt i snitt", dayAvg: "Dagsøvn i snitt", weekBefore: "uka før {x}", nightDay: "natt / dag", nightRow: "{d}: natt {a}, dagsøvn {b}",
+      sleepToday: "Søvn i dag", sleepAvg: "Søvn per døgn, i snitt", weekBefore: "uka før {x}", totalCol: "totalt", sleepRow: "{d}: {x} søvn totalt",
       perDay: "Per dag med flaske", ofDays: "{n} av 7 dager",
       camOn: "Kamera på", camOff: "Kamera av", camConnecting: "Kobler til …", camFailed: "Video utilgjengelig", camLarge: "Vis kameraet stort", camExit: "Lukk stor visning",
       camVolume: "Kameravolum", camMute: "Demp kameralyden", camUnmute: "Slå på kameralyden", camFlip: "Snu bildet 180°", camPercent: "{n} prosent",
@@ -174,14 +174,14 @@
       planRec: "Recommended by {src}, {t}", planTomorrow: "Tomorrow", planMissing: "The sleep plan needs BabyEssentials 0.7.0 or newer.",
       // normal and full
       sleptFor: "{name} has slept for", awakeFor: "{name} has been awake for", statusNow: "Status now",
-      skyAria: "Today from midnight to midnight, {d} of night sleep", yesterdayAt: "yesterday", yesterday: "Yesterday",
+      skyAria: "Today from midnight to midnight, {d} of sleep", yesterdayAt: "yesterday", yesterday: "Yesterday",
       planWait: "The sleep plan is not ready yet", skyNap: "Next nap {t}", skyBed: "Bedtime {t}", noMoreNapsToday: "No more naps today", showPlan: "Show the whole sleep plan",
       napsLeft1: "1 nap left", napsLeft: "{n} naps left", noMoreNaps: "No more naps", bedAround: "bedtime around {t}", skipped: "skipped",
       log: "Log", logFilter: "Show in the log", all: "All", nothingToday: "No entries today", showYesterday: "Show yesterday", hideYesterday: "Hide yesterday",
       mixed: "mixed", formulaShort: "formula", night: "Night", morningNap: "Morning nap",
       add: "Add", addPast: "Add an earlier entry", pastSleep: "A finished sleep", pastSleepHint: "When the baby fell asleep and woke up", pastFeed: "An earlier bottle", pastFeedHint: "Amount and time",
       exportDiary: "Export the diary", choose: "Choose", prev7: "Previous 7 days", next7: "Next 7 days",
-      nightAvg: "Night, average", dayAvg: "Day sleep, average", weekBefore: "week before {x}", nightDay: "night / day", nightRow: "{d}: night {a}, day sleep {b}",
+      sleepToday: "Sleep today", sleepAvg: "Sleep per day, average", weekBefore: "week before {x}", totalCol: "total", sleepRow: "{d}: {x} of sleep in total",
       perDay: "Per day with bottles", ofDays: "{n} of 7 days",
       camOn: "Camera on", camOff: "Camera off", camConnecting: "Connecting …", camFailed: "Video unavailable", camLarge: "Show the camera larger", camExit: "Close the large view",
       camVolume: "Camera volume", camMute: "Mute the camera", camUnmute: "Turn on the camera's sound", camFlip: "Rotate the picture 180°", camPercent: "{n} percent",
@@ -1973,8 +1973,9 @@
       plan: plan.state === "ok" ? plan.items.filter((n) => n.status === "planned" && n.b > now && n.a < B).map((n) => [hours(Math.max(n.a, now)), hours(n.b)]) : [],
       feeds: this._feeds.map((e) => Date.parse(e.timestamp)).filter((ms) => ms >= A && ms < B).map(hours),
     };
-    const nightMin = this._sleep.filter((r) => night(Date.parse(r.start))).reduce((s, r) => s + overlap(r, A, B, now), 0);
-    const tlAria = t("skyAria", { d: dur(nightMin / 60000) });
+    const slept = mins(this._sleep.reduce((s, r) => s + overlap(r, A, B, now), 0));
+    const tlAria = t("skyAria", { d: slept });
+    const sum = `<span class="rk-sum">${esc(t("sleepToday"))} <b>${esc(slept)}</b></span>`;
     // Next nap (or bedtime) opens the plan
     let next = "";
     if (plan.state === "ok" || plan.state === "notready") {
@@ -2017,12 +2018,12 @@
     const lastMl = last ? num(last.e.total_ml ?? num(last.e.breast_milk_ml) + num(last.e.formula_ml)) : 0, lastDay = last ? whenDay(last.t) : "";
     const lastTxt = !last ? t("noneYet") : lastDay ? `${lastMl} ml ${lastDay} ${hm(last.t)}` : t("mlAt", { ml: lastMl, t: hm(last.t) });
     const pen = ongoing ? `<button type="button" class="rk-pen" data-action="adjust-ongoing" aria-label="${esc(t("changeStartAria"))}"${dis}>${icon("pencil", 19)}</button>` : "";
-    const nowBox = `<div class="rk-now"><span class="rk-lbl">${esc(lbl)}</span><div class="rk-time${big.length > 9 ? " long" : ""}"><h2 class="rk-big"><button type="button" class="rk-hist" data-action="open-history" aria-haspopup="dialog" aria-label="${esc(`${big}. ${t("history")}`)}" title="${esc(t("history"))}">${esc(big)}</button></h2>${pen}</div>${sub ? `<span class="rk-lbl">${esc(sub)}</span>` : ""}</div>`;
+    const nowBox = (sum) => `<div class="rk-now"><span class="rk-lbl">${esc(lbl)}</span><div class="rk-time${big.length > 9 ? " long" : ""}"><h2 class="rk-big"><button type="button" class="rk-hist" data-action="open-history" aria-haspopup="dialog" aria-label="${esc(`${big}. ${t("history")}`)}" title="${esc(t("history"))}">${esc(big)}</button></h2>${pen}</div>${sub ? `<span class="rk-lbl">${esc(sub)}</span>` : sum}</div>`;
     const btns = `<div class="rk-btns"><button type="button" class="rk-main" data-action="toggle-sleep"${dis}>${esc(t(ongoing ? "stopSleep" : "startSleep"))}</button>
           <button type="button" class="rk-feed" data-action="open-feed" aria-haspopup="dialog" aria-label="${esc(`${t("newBottle")}. ${t("lastBottle")}: ${lastTxt}`)}"><b>${icon("plus", 18)}${esc(t("legendFeed"))}</b><small>${esc(lastTxt)}</small></button></div>`;
     const hero = `<section class="rk-hero ${tone}${cam ? " cam" : ""}" aria-label="${esc(t("statusNow"))}">${cam
-      ? `${camTop}${skyBar(sky, !!ongoing, tlAria)}<div class="rk-row">${nowBox}${next}</div>`
-      : `${camOff}<div class="rk-sky">${skyArc(sky, !!ongoing, tlAria)}${nowBox}<div class="rk-feet"><span aria-hidden="true">${hourLabel(0)}</span>${next}<span aria-hidden="true">${hourLabel(24)}</span></div></div>`}${btns}</section>`;
+      ? `${camTop}${skyBar(sky, !!ongoing, tlAria)}<div class="rk-row">${nowBox("")}<div class="rk-side">${sum}${next}</div></div>`
+      : `${camOff}<div class="rk-sky">${skyArc(sky, !!ongoing, tlAria)}${nowBox(sum)}<div class="rk-feet"><span aria-hidden="true">${hourLabel(0)}</span>${next}<span aria-hidden="true">${hourLabel(24)}</span></div></div>`}${btns}</section>`;
 
     const log = this._config.layout !== "full" ? "" : `
       <section class="rk-list" aria-label="${esc(t("log"))}"><div class="rk-lhead"><h2>${esc(t("log"))}</h2><div class="rk-seg" role="group" aria-label="${esc(t("logFilter"))}">${filter}</div></div>${rows}
@@ -2297,20 +2298,19 @@
       <button type="button" class="round" data-action="week" data-d="1" aria-label="${esc(t("next7"))}" ${canNext ? "" : "disabled"}>${icon("right")}</button></div>`;
   const tile = (label, value, sub) => `<div class="rk-tile"><span>${esc(label)}</span><strong class="num">${esc(value)}</strong><span class="num">${esc(sub)}</span></div>`;
 
-  // Sleep: the last 7 days from midnight to midnight, night and naps apart.
+  // Sleep: the last 7 days from midnight to midnight, one total per day.
   SKY._dayStats = function (k, now) {
     const [a, b] = winOf(k);
-    let n = 0, d = 0;
+    let total = 0;
     const blocks = [];
     for (const r of this._sleep) {
       const o = overlap(r, a, b, now);
       if (!o) continue;
-      const [f, to] = range(r, now), isNight = night(Date.parse(r.start));
-      if (isNight) n += o; else d += o;
-      const l = pctOf(f, a, b);
-      blocks.push({ l, w: Math.max(0.6, pctOf(to, a, b) - l), nap: !isNight });
+      const [f, to] = range(r, now), l = pctOf(f, a, b);
+      total += o;
+      blocks.push({ l, w: Math.max(0.6, pctOf(to, a, b) - l) });
     }
-    return { a, b, n, d, blocks, any: n + d > 0 };
+    return { total, blocks };
   };
   const exportBtn = () => `<button type="button" class="rk-exp" data-action="open-export">${icon("dl", 18)}${esc(t("exportDiary"))}</button>`;
   SKY._sleepHistory = function () {
@@ -2319,16 +2319,15 @@
     const pick = this._viewS || end;
     const days = Array.from({ length: 7 }, (_, i) => addDays(end, -i));
     const stats = days.map((k) => ({ k, ...this._dayStats(k, now) }));
-    const avg = (list, key) => { const xs = list.filter((s) => s.any && s.k !== cur); return xs.length ? xs.reduce((s, x) => s + x[key], 0) / xs.length : null; };
+    // Today is not over yet, so it stays out of the average.
+    const avg = (list) => { const xs = list.filter((s) => s.total && s.k !== cur); return xs.length ? mins(xs.reduce((s, x) => s + x.total, 0) / xs.length) : "–"; };
     const prev = Array.from({ length: 7 }, (_, i) => ({ k: addDays(end, -7 - i), ...this._dayStats(addDays(end, -7 - i), now) }));
-    const fmtAvg = (v) => v === null ? "–" : mins(v);
-    const before = (v) => t("weekBefore", { x: v === null ? "–" : mins(v) });
     const label = (k) => k === cur ? t("today") : fmt(fromKey(k), { weekday: "short" });
-    const rows = stats.map((s) => `<button type="button" class="rk-wk${s.k === pick ? " on" : ""}" data-action="pick-night" data-d="${s.k}" aria-pressed="${s.k === pick}"
-        aria-label="${esc(t("nightRow", { d: label(s.k), a: mins(s.n), b: mins(s.d) }))}">
+    const rows = stats.map((s) => `<button type="button" class="rk-wk${s.k === pick ? " on" : ""}" data-action="pick-day" data-d="${s.k}" aria-pressed="${s.k === pick}"
+        aria-label="${esc(t("sleepRow", { d: label(s.k), x: mins(s.total) }))}">
         <span class="d">${esc(label(s.k))}</span>
-        <span class="bar">${s.blocks.map((x) => `<i${x.nap ? ' class="nap"' : ""} style="left:${x.l.toFixed(1)}%;width:${x.w.toFixed(1)}%"></i>`).join("")}</span>
-        <span class="t num"><strong>${esc(s.n ? short(s.n) : "–")}</strong><span>${esc(s.d ? short(s.d) : "–")}</span></span></button>`).join("");
+        <span class="bar">${s.blocks.map((x) => `<i style="left:${x.l.toFixed(1)}%;width:${x.w.toFixed(1)}%"></i>`).join("")}</span>
+        <strong class="t num">${esc(s.total ? short(s.total) : "–")}</strong></button>`).join("");
     const [a, b] = winOf(pick);
     const recs = this._sleep.filter((r) => overlap(r, a, b, now) > 0).sort((x, y) => Date.parse(y.start) - Date.parse(x.start));
     const items = recs.map((r) => {
@@ -2336,18 +2335,18 @@
       const s = Math.max(f, a), e = Math.min(to, b);
       const span = `${hm(s)}–${e === b ? (H12 ? hm(b) : "24:00") : r.end ? hm(e) : t("nowWord")}`;
       return `<button type="button" class="item" data-action="edit-sleep" data-id="${esc(r.id)}" aria-label="${esc(`${t("editSleep")} ${span}`)}">
-          <span class="main"><strong class="num">${esc(span)}</strong><span>${esc(r.note || sleepKind(f))}</span></span>
+          <span class="main"><strong class="num">${esc(span)}</strong>${r.note ? `<span>${esc(r.note)}</span>` : ""}</span>
           <span class="dur num">${esc(mins(e - s))}</span>${icon("pencil", 17)}</button>`;
     }).join("");
+    const sum = recs.reduce((s, r) => s + overlap(r, a, b, now), 0);
     const title = pick === cur ? t("today") : fmt(fromKey(pick), { weekday: "long", day: "numeric", month: "long" });
     return `<div class="section">
         ${rangeNav(end === cur ? t("last7") : spanLabel(days[6], end), spanLabel(days[6], end), end < cur)}
-        <div class="rk-tiles">${tile(t("nightAvg"), fmtAvg(avg(stats, "n")), before(avg(prev, "n")))}${tile(t("dayAvg"), fmtAvg(avg(stats, "d")), before(avg(prev, "d")))}</div>
-        <div class="rk-wkhead num" aria-hidden="true"><span></span><span class="hrs">${dayAxis()}</span><span>${esc(t("nightDay"))}</span></div>
+        <div class="rk-tiles one">${tile(t("sleepAvg"), avg(stats), t("weekBefore", { x: avg(prev) }))}</div>
+        <div class="rk-wkhead num" aria-hidden="true"><span></span><span class="hrs">${dayAxis()}</span><span>${esc(t("totalCol"))}</span></div>
         <div class="rk-wks">${rows}</div>
-        <div class="rk-lg" aria-hidden="true"><span><i></i>${esc(t("night"))}</span><span><i class="nap"></i>${esc(t("planNap"))}</span></div>
       </div>
-      <div class="section list"><h3 class="rk-lh">${esc(title)}</h3>${items || `<div class="empty">${esc(t("noSleepDay"))}</div>`}
+      <div class="section list"><div class="rk-lhd"><h3 class="rk-lh">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h3>${sum ? `<span class="num">${esc(mins(sum))}</span>` : ""}</div>${items || `<div class="empty">${esc(t("noSleepDay"))}</div>`}
         <button type="button" class="add-row" data-action="add-sleep">${esc(t("addPastSleep"))}</button></div>${exportBtn()}`;
   };
 
@@ -2417,7 +2416,7 @@
           return this._openPane("adjust-start", { id: o.id, base, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, by: null, error: "" });
         }
         case "camera-large": if (!this._camPane?.enlarge()) this._moreInfo(this._config.camera); return;
-        case "pick-night": this._viewS = el.dataset.d; this._renderSheet(); return;
+        case "pick-day": this._viewS = el.dataset.d; this._renderSheet(); return;
         case "week":
           if (this._pane === "history" && this._tab === "sleep") {
             const cur = curDay(), was = this._wkS && this._wkS < cur ? this._wkS : cur;
@@ -2468,6 +2467,9 @@
   .rk-sky .rk-time{position:relative;display:inline-block}
   .rk-sky .rk-big{font-size:clamp(38px,13.6cqw,84px);line-height:1.1;letter-spacing:-.03em}
   .rk-sky .rk-time.long .rk-big{font-size:clamp(24px,9.4cqw,60px);line-height:1.45}
+  .rk-sum{display:block;font-size:14px;color:#d5dad8;white-space:nowrap}
+  .rk-sum b{font-weight:600;color:#f5f1e8}
+  .rk-sky .rk-sum{font-size:clamp(14px,3.9cqw,21px)}
   .rk-pen{width:44px;height:44px;padding:0;border:0;background:none;color:#e4e6e2;display:grid;place-items:center;flex:none;pointer-events:auto}
   .rk-sky .rk-pen{position:absolute;left:100%;top:50%;transform:translateY(-50%)}
   .rk-feet{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-top:-8px;padding:0 8px;font-size:12.5px;color:#d5dad8}
@@ -2493,7 +2495,10 @@
   .rk-row .rk-time{display:flex;align-items:center}
   .rk-row .rk-big{font-size:26px;line-height:1.2;letter-spacing:-.02em}
   .rk-row .rk-pen{margin:-8px 0}
-  .rk-row .rk-next{min-height:44px;margin-bottom:-6px;white-space:nowrap}
+  .rk-side{display:flex;flex-direction:column;align-items:flex-end;min-width:0}
+  .rk-row .rk-lbl{text-wrap:balance}
+  .rk-row .rk-sum{padding-right:10px;font-size:15px}
+  .rk-row .rk-next{white-space:nowrap}
   .rk-hero.cam .rk-btns{padding:0 14px}
   .rk-hero.cam .rk-btns button{min-height:54px}
   .rk-hero.wait .rk-now{padding:34px 4px 18px}
@@ -2509,7 +2514,7 @@
   .rk-lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--be-muted)}
   .rk-lg span{display:flex;align-items:center;gap:6px}
   .rk-lg i{width:12px;height:10px;border-radius:3px;background:var(--be-sleep)}
-  .rk-lg i.nap{opacity:.55}.rk-lg i.milk{background:var(--be-milk)}.rk-lg i.formula{background:var(--be-formula)}
+  .rk-lg i.milk{background:var(--be-milk)}.rk-lg i.formula{background:var(--be-formula)}
   .rk-mut{color:var(--be-muted)}
   .rk-list{background:var(--be-card);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--be-line));border-radius:var(--ha-card-border-radius,22px)}
   .rk-prow .k{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--be-muted)}
@@ -2530,7 +2535,7 @@
   .rk-list{min-width:0;padding:12px 14px 4px;display:grid;align-content:start}
   .rk-foot{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
   @container (max-width:345px){.rk-seg button{padding:0 10px;font-size:13.5px}.rk-it{font-size:15px;gap:9px}}
-  @container diary (max-width:345px){.rk-row{padding:11px 2px 10px 14px;gap:0}.rk-row .rk-big{font-size:22px}.rk-row .rk-pen{width:36px}.rk-row .rk-next{font-size:14px;padding:0 6px}}
+  @container diary (max-width:345px){.rk-row{padding:11px 2px 10px 14px;gap:0}.rk-row .rk-big{font-size:22px}.rk-row .rk-pen{width:36px}.rk-row .rk-next{font-size:14px;padding:0 6px}.rk-row :is(.rk-lbl,.rk-sum){font-size:13px}.rk-row .rk-sum{padding-right:6px}}
   @container diary (min-width:700px){
     .rk{max-width:1240px;gap:14px;margin-inline:auto}
     .rk-hero:not(.cam){padding:26px 22px 22px}
@@ -2545,7 +2550,7 @@
     .rk-hero.cam .rk-btns button{min-height:60px}
     .rk-bar{margin:24px 30px 0;height:18px}
     .rk-row{padding:16px 16px 14px 28px}
-    .rk-row .rk-lbl{font-size:17px}
+    .rk-row :is(.rk-lbl,.rk-sum){font-size:17px}
     .rk-row .rk-big{font-size:34px}
   }
   /* wide and lying down: the log stands beside the sky */
@@ -2567,7 +2572,9 @@
     .withcam .rk-row .rk-lbl{font-size:15px}
     .withcam .rk-row .rk-big{font-size:25px}
     .withcam .rk-bar{grid-column:2;grid-row:2;margin:0;height:14px}
-    .withcam .rk-row .rk-next{grid-column:3;grid-row:2;margin:0;padding:0;font-size:15px}
+    .withcam .rk-side{grid-column:3;grid-row:2}
+    .withcam .rk-row .rk-sum{padding:0;font-size:13px;line-height:1.3}
+    .withcam .rk-row .rk-next{margin:-10px 0;padding:0;font-size:15px}
     .withcam .rk-hero .rk-btns{grid-column:4;grid-row:2;grid-template-columns:auto auto;gap:8px;padding:8px 10px 8px 0}
     .withcam .rk-hero .rk-btns button{min-height:44px;padding:0 18px;border-radius:14px;font-size:15px;gap:0;line-height:1.2}
     .withcam .rk-feed small{font-size:12px}
@@ -2599,6 +2606,7 @@
   .small .exp .btns :is(.save,.ghost){min-height:50px;font-size:15px}
   /* history */
   .rk-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .rk-tiles.one{grid-template-columns:minmax(0,1fr)}
   .rk-tile{padding:12px;border-radius:16px;background:var(--be-field);display:flex;flex-direction:column;gap:2px}
   .rk-tile span{font-size:13px;color:var(--be-muted)}.rk-tile strong{font-size:22px;font-weight:600}
   .rk-wkhead,.rk-wk{display:grid;grid-template-columns:44px minmax(0,1fr) 72px;gap:8px;align-items:center}
@@ -2618,9 +2626,7 @@
   .rk-wk .bar{position:relative;height:16px;border-radius:6px;background:var(--be-field);overflow:hidden}
   .rk-wk.on .bar{background:var(--be-card)}
   .rk-wk .bar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--be-sleep)}
-  .rk-wk .bar i.nap{opacity:.55}
-  .rk-wk .t{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
-  .rk-wk .t strong{font-size:14px;font-weight:600}.rk-wk .t span{font-size:12px;color:var(--be-muted)}
+  .rk-wk .t{font-size:15px;font-weight:600;text-align:right;white-space:nowrap}
   .rk-lh{margin:10px 0 2px;font-size:17px;font-weight:600}
   .rk-lhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rk-lhd span{font-size:14px;color:var(--be-muted)}
   .rk-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:170px;border-bottom:1px solid var(--be-line)}

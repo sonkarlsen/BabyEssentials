@@ -22,7 +22,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.8.1";
+  const VERSION = "0.9.0";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */

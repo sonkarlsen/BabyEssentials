@@ -1,6 +1,15 @@
 # Changelog
 
-Each release says whether Home Assistant needs a restart. Card-only updates only need a reload of the dashboard.
+HACS asks for a restart of Home Assistant after every update, also when only the card has changed. Restart, then reload the dashboard. In older entries, "Restart needed: no" means that only the card changed.
+
+## 0.9.0
+
+Restart needed: **yes**, as after every update in HACS. Reload the dashboard afterwards.
+
+### Card (Full)
+- **Uses the whole width.** In a wide section the card now fills it, so the log sits beside the day on a tablet in landscape. A size you have set yourself under **Layout** is kept.
+- **The last 7 days on a tablet in landscape.** The space under the sky shows sleep and bottles for each day, with totals. Tap a day to see it in the log, where you can filter and edit it. Tap **Today** or **Show today** to go back.
+- While the camera is on, the picture still fills the card, now across the whole section, with the log below it.
 
 ## 0.8.1
 

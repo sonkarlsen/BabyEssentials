@@ -83,7 +83,7 @@
       skyAria: "I dag fra midnatt til midnatt, {d} søvn", yesterdayAt: "i går", yesterday: "I går",
       planWait: "Søvnplanen er ikke klar ennå", skyNap: "Neste lur {t}", skyBed: "Legging {t}", noMoreNapsToday: "Ingen flere lurer i dag", showPlan: "Vis hele søvnplanen",
       napsLeft1: "1 lur til", napsLeft: "{n} lurer til", noMoreNaps: "Ingen flere lurer", bedAround: "legging ca. {t}", skipped: "hoppet over",
-      log: "Logg", logFilter: "Vis i loggen", all: "Alle", nothingToday: "Ingen registreringer i dag", showYesterday: "Vis i går", hideYesterday: "Skjul i går",
+      log: "Logg", logFilter: "Vis i loggen", all: "Alle", nothingToday: "Ingen registreringer i dag", showYesterday: "Vis i går", hideYesterday: "Skjul i går", showToday: "Vis i dag", nothingDay: "Ingen registreringer denne dagen", weekRow: "{d}: {x} søvn, {n} ml på flaske. Vis i loggen",
       mixed: "blandet", formulaShort: "MME", night: "Natt", morningNap: "Morgenlur",
       add: "Legg til", addPast: "Legg til tidligere", pastSleep: "Søvn som er over", pastSleepHint: "Når babyen sovnet og våknet", pastFeed: "Flaske tidligere", pastFeedHint: "Mengde og tidspunkt",
       exportDiary: "Eksporter dagboka", choose: "Velg", prev7: "Forrige 7 dager", next7: "Neste 7 dager",
@@ -177,7 +177,7 @@
       skyAria: "Today from midnight to midnight, {d} of sleep", yesterdayAt: "yesterday", yesterday: "Yesterday",
       planWait: "The sleep plan is not ready yet", skyNap: "Next nap {t}", skyBed: "Bedtime {t}", noMoreNapsToday: "No more naps today", showPlan: "Show the whole sleep plan",
       napsLeft1: "1 nap left", napsLeft: "{n} naps left", noMoreNaps: "No more naps", bedAround: "bedtime around {t}", skipped: "skipped",
-      log: "Log", logFilter: "Show in the log", all: "All", nothingToday: "No entries today", showYesterday: "Show yesterday", hideYesterday: "Hide yesterday",
+      log: "Log", logFilter: "Show in the log", all: "All", nothingToday: "No entries today", showYesterday: "Show yesterday", hideYesterday: "Hide yesterday", showToday: "Show today", nothingDay: "No entries this day", weekRow: "{d}: {x} of sleep, {n} ml of bottles. Show in the log",
       mixed: "mixed", formulaShort: "formula", night: "Night", morningNap: "Morning nap",
       add: "Add", addPast: "Add an earlier entry", pastSleep: "A finished sleep", pastSleepHint: "When the baby fell asleep and woke up", pastFeed: "An earlier bottle", pastFeedHint: "Amount and time",
       exportDiary: "Export the diary", choose: "Choose", prev7: "Previous 7 days", next7: "Next 7 days",
@@ -855,7 +855,8 @@
       };
     }
     getCardSize() { return { compact: 3, normal: 6, full: 12 }[this._config.layout]; }
-    getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+    // The full card puts the log beside the day, so it asks for the whole width of a wide section.
+    getGridOptions() { return { columns: this._config.layout === "full" ? "full" : 12, rows: "auto", min_columns: 6 }; }
 
     // The larger layouts have the export as its own pop-up instead of a tab.
     get _tabs() { return this._config.layout === "compact" ? TABS : TABS.slice(0, 2); }
@@ -1986,20 +1987,21 @@
           <span>${esc(what)}</span>${icon("right", 18)}</button>`;
     }
 
-    // Log: everything since midnight, and the day before on request
-    const from = this._more ? fromKey(addDays(curDay(now), -1)).getTime() : A;
+    // Log: everything since midnight, and the day before on request. A day tapped in the week shows only that day.
+    const cur = curDay(now), day = this._logDay && this._logDay < cur && this._logDay > addDays(cur, -7) ? this._logDay : null;
+    const [from, until] = day ? winOf(day) : [this._more ? fromKey(addDays(cur, -1)).getTime() : A, B];
     const show = this._logShow || "all";
     const entries = [
-      ...(show === "feed" ? [] : this._sleep).filter((r) => { const [f, to] = range(r, now); return to > from && f < B; })
+      ...(show === "feed" ? [] : this._sleep).filter((r) => { const [f, to] = range(r, now); return to > from && f < until; })
         .map((r) => { const s = Date.parse(r.start), e = r.end ? Date.parse(r.end) : null; return { at: s, sleep: true, r, s, e }; }),
-      ...(show === "sleep" ? [] : this._feeds).filter((e) => { const ms = Date.parse(e.timestamp); return ms >= from && ms < B; })
+      ...(show === "sleep" ? [] : this._feeds).filter((e) => { const ms = Date.parse(e.timestamp); return ms >= from && ms < until; })
         .map((e) => ({ at: Date.parse(e.timestamp), sleep: false, e })),
     ].sort((x, y) => y.at - x.at);
     // The icon says what it is; the text for screen readers says it in words.
     let split = false;
     const rows = entries.map((x) => {
       let head = "";
-      if (!split && (x.sleep ? x.e ?? now : x.at) < A) { split = true; head = `<h3 class="rk-cap">${esc(t("yesterday"))}</h3>`; }
+      if (!day && !split && (x.sleep ? x.e ?? now : x.at) < A) { split = true; head = `<h3 class="rk-cap">${esc(t("yesterday"))}</h3>`; }
       if (x.sleep) {
         const span = x.e === null ? `${hm(x.s)} – ${t("nowWord")}` : `${hm(x.s)} – ${hm(x.e)}`;
         return `${head}<button type="button" class="rk-it" data-action="edit-sleep" data-id="${esc(x.r.id)}" aria-label="${esc(`${t("editSleep")}, ${sleepKind(x.s).toLowerCase()} ${span}`)}">
@@ -2010,7 +2012,7 @@
       return `${head}<button type="button" class="rk-it" data-action="edit-feed" data-id="${esc(x.e.id)}" aria-label="${esc(`${t("editFeedAria", { t: hm(x.at) })}, ${b + f} ml${what ? `, ${what}` : ""}`)}">
           <span class="rk-ic f">${icon("bottle", 22)}</span><span class="num">${esc(hm(x.at))}${what ? ` <span class="rk-mut">${what}</span>` : ""}</span>
           <strong class="num">${esc(`${b + f} ml`)}</strong>${icon("pencil", 19)}</button>`;
-    }).join("") || `<p class="rk-empty">${esc(t(show === "sleep" ? "noSleepToday" : show === "feed" ? "noBottleToday" : "nothingToday"))}</p>`;
+    }).join("") || `<p class="rk-empty">${esc(t(day ? { sleep: "noSleepDay", feed: "noFeedDay" }[show] || "nothingDay" : { sleep: "noSleepToday", feed: "noBottleToday" }[show] || "nothingToday"))}</p>`;
     const filter = [["all", t("all")], ["sleep", t("legendSleep")], ["feed", t("legendFeed")]]
       .map(([v, label]) => `<button type="button" data-action="log-show" data-v="${v}" aria-pressed="${v === show}">${esc(label)}</button>`).join("");
 
@@ -2025,13 +2027,33 @@
       ? `${camTop}${skyBar(sky, !!ongoing, tlAria)}<div class="rk-row">${nowBox("")}<div class="rk-side">${sum}${next}</div></div>`
       : `${camOff}<div class="rk-sky">${skyArc(sky, !!ongoing, tlAria)}${nowBox(sum)}<div class="rk-feet"><span aria-hidden="true">${hourLabel(0)}</span>${next}<span aria-hidden="true">${hourLabel(24)}</span></div></div>`}${btns}</section>`;
 
+    const title = day ? fmt(fromKey(day), { weekday: "short", day: "numeric", month: "short" }) : t("log");
     const log = this._config.layout !== "full" ? "" : `
-      <section class="rk-list" aria-label="${esc(t("log"))}"><div class="rk-lhead"><h2>${esc(t("log"))}</h2><div class="rk-seg" role="group" aria-label="${esc(t("logFilter"))}">${filter}</div></div>${rows}
+      <section class="rk-list" aria-label="${esc(t("log"))}"><div class="rk-lhead"><h2>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h2><div class="rk-seg" role="group" aria-label="${esc(t("logFilter"))}">${filter}</div></div>${rows}
           <div class="rk-foot"><button type="button" class="rk-txt" data-action="add-past" aria-haspopup="dialog" aria-label="${esc(t("addPast"))}">${icon("plus", 18)}${esc(t("add"))}</button>
-            <button type="button" class="rk-txt" data-action="toggle-more" aria-pressed="${!!this._more}">${esc(t(this._more ? "hideYesterday" : "showYesterday"))}</button>
+            ${day ? `<button type="button" class="rk-txt" data-action="log-day">${esc(t("showToday"))}</button>`
+              : `<button type="button" class="rk-txt rk-more" data-action="toggle-more" aria-pressed="${!!this._more}">${esc(t(this._more ? "hideYesterday" : "showYesterday"))}</button>`}
             <button type="button" class="rk-txt" data-action="open-history" aria-haspopup="dialog">${esc(t("history"))}</button></div>
       </section>`;
-    this._cardEl.innerHTML = `<div class="rk-wrap"><div class="rk${cam ? " withcam" : ""}${log ? "" : " solo"}"><div class="rk-left">${hero}${toast}</div>${log}</div></div>`;
+    this._cardEl.innerHTML = `<div class="rk-wrap"><div class="rk${cam ? " withcam" : ""}${log ? "" : " solo"}"><div class="rk-left">${hero}${log && !cam ? this._weekPanel(day || cur, sky.plan, now) : ""}${toast}</div>${log}</div></div>`;
+  };
+
+  // The last 7 days under the sky, only shown on a lying tablet (see the styles). Tap a day to see it in the log.
+  SKY._weekPanel = function (pick, plan, now) {
+    const cur = curDay(now);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(cur, -i)).map((k) => ({ k, ml: this._feedTotals(k).total, ...this._dayStats(k, now) }));
+    const past = days.filter((s) => s.total && s.k !== cur);
+    const avg = past.length ? mins(past.reduce((sum, s) => sum + s.total, 0) / past.length) : "–";
+    const rows = days.map((s) => {
+      const label = s.k === cur ? t("today") : fmt(fromKey(s.k), { weekday: "short" }), [a, b] = winOf(s.k);
+      return `<button type="button" class="rk-wk${s.k === pick ? " on" : ""}" data-action="log-day" data-d="${s.k}" aria-pressed="${s.k === pick}" aria-label="${esc(t("weekRow", { d: label, x: mins(s.total), n: s.ml }))}">
+          <span class="d">${esc(label)}</span>
+          <span class="bar">${s.blocks.map((x) => `<i style="left:${x.l.toFixed(1)}%;width:${x.w.toFixed(1)}%"></i>`).join("")}${s.k === cur ? plan.map(([f, z]) => `<em style="left:${at(f)};width:${at(z - f)}"></em>`).join("") : ""}${this._feeds.filter((e) => e.local_date === s.k).map((e) => `<b style="left:${pctOf(Date.parse(e.timestamp), a, b).toFixed(1)}%"></b>`).join("")}</span>
+          <strong class="t num">${esc(s.total ? short(s.total) : "–")}</strong><strong class="t num">${s.ml ? `${s.ml} ml` : "–"}</strong></button>`;
+    }).join("");
+    return `<section class="rk-week" aria-label="${esc(t("last7"))}"><div class="rk-whead"><h2>${esc(t("last7"))}</h2><span class="num">${esc(t("sleepAvg"))} <b>${esc(avg)}</b></span></div>
+        <div class="rk-wkhead num" aria-hidden="true"><span></span><span class="hrs">${dayAxis()}</span><span>${icon("moon", 16)}</span><span>${icon("bottle", 16)}</span></div>
+        <div class="rk-wks">${rows}</div></section>`;
   };
 
   /* ---------- camera ---------- */
@@ -2408,6 +2430,13 @@
           this._cardEl.querySelector(`[data-action=log-show][data-v="${v}"]`)?.focus({ preventScroll: true });
           return;
         case "toggle-more": this._more = !this._more; return this._renderCard();
+        case "log-day": {
+          const d = el.dataset.d, day = d && d !== curDay() && d !== this._logDay ? d : null;
+          this._logDay = day; this._more = false;
+          this._renderCard();
+          this._cardEl.querySelector(`.rk-week [data-d="${d || curDay()}"]`)?.focus({ preventScroll: true });
+          return;
+        }
         case "adjust-ongoing": {
           const o = this._ongoing();
           if (!o) return;
@@ -2559,6 +2588,29 @@
     .rk-sky,.rk-hero:not(.cam) .rk-btns{max-width:640px}
   }}
   @media (orientation:landscape) and (min-height:700px){@container diary (min-width:900px){.rk-left{position:sticky;top:calc(var(--header-height,56px) + 8px)}}}
+  /* A lying tablet has room under the sky for the last 7 days. The sky shrinks a little on lower screens, so all of it fits. */
+  .rk-week{display:none}
+  @media (orientation:landscape) and (min-height:700px){@container diary (min-width:900px){
+    .rk:has(.rk-week){--row:44px;--week:calc(7*var(--row) + 89px)}
+    .rk:has(.rk-week) .rk-sky{max-width:clamp(380px,calc((100dvh - var(--header-height,56px) - env(safe-area-inset-top,0px) - 212px - var(--week))/.519),640px)}
+    .rk:has(.rk-week) .rk-list{align-self:stretch;display:flex;flex-direction:column}
+    .rk:has(.rk-week) .rk-foot{margin-top:auto}
+    .rk:has(.rk-week) .rk-more[aria-pressed=false]{display:none}
+    .rk:has(.rk-week) .rk-toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;margin:0;width:max-content;max-width:min(560px,calc(100% - 24px))}
+    .rk-week{display:block;margin-top:14px;padding:12px 14px 8px;background:var(--be-card);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--be-line));border-radius:var(--ha-card-border-radius,22px)}
+    .rk-whead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;font-size:14px;color:var(--be-muted)}
+    .rk-whead h2{margin:0;font-size:20px;line-height:1.3;font-weight:600;color:var(--be-ink)}.rk-whead b{font-weight:600;color:var(--be-ink)}
+    .rk-week :is(.rk-wkhead,.rk-wk){grid-template-columns:44px minmax(0,1fr) 72px 58px;gap:12px}
+    .rk-week .rk-wkhead>span:nth-child(n+3){display:flex;justify-content:flex-end}
+    .rk-week .rk-wkhead{align-items:end;margin-bottom:5px}
+    .rk-week .rk-wks{gap:0}
+    .rk-week .rk-wk{min-height:var(--row);padding:0 8px;margin:0 -8px}
+    .rk-week .rk-wk .bar{height:18px;overflow:visible}
+    .rk-week .bar :is(em,b){position:absolute;box-sizing:border-box}
+    .rk-week .bar em{inset-block:0;border:1.5px solid color-mix(in srgb,var(--be-sleep) 55%,transparent);border-radius:5px}
+    .rk-week .bar b{inset-block:-3px;width:4px;margin-left:-2px;border-radius:2px;background:color-mix(in srgb,#3fc4b0 78%,var(--be-ink));box-shadow:0 0 0 1.5px var(--be-card)}
+  }}
+  @media (orientation:landscape) and (min-height:700px) and (max-height:899px){@container diary (min-width:900px){.rk:has(.rk-week){--row:38px}}}
   @media (orientation:landscape) and (max-height:559px){@container diary (min-width:700px){.rk.withcam{display:block;max-width:max(520px,calc((100dvh - var(--header-height,56px) - 64px)*16/9))}.withcam .rk-list{margin-top:14px}}}
   /* baby monitor: a lying tablet with the camera on. The video takes the screen, the rest is one strip. */
   @media (orientation:landscape) and (min-height:560px){@container diary (min-width:900px){

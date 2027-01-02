@@ -2,6 +2,13 @@
 
 HACS asks for a restart of Home Assistant after every update, also when only the card has changed. Restart, then reload the dashboard. In older entries, "Restart needed: no" means that only the card changed.
 
+## 0.9.1
+
+Restart needed: **yes**, as after every update in HACS. Reload the dashboard afterwards.
+
+### Card (Full)
+- **Time awake between sleeps.** Choose **Sleep** in the log to see how long the baby was awake between one sleep and the next.
+
 ## 0.9.0
 
 Restart needed: **yes**, as after every update in HACS. Reload the dashboard afterwards.

@@ -22,7 +22,7 @@
 (() => {
   "use strict";
   const TAG = "babyes-card";
-  const VERSION = "0.9.0";
+  const VERSION = "0.9.1";
   if (customElements.get(TAG)) return;
 
   /* ---------- language ---------- */
@@ -1998,10 +1998,13 @@
         .map((e) => ({ at: Date.parse(e.timestamp), sleep: false, e })),
     ].sort((x, y) => y.at - x.at);
     // The icon says what it is; the text for screen readers says it in words.
+    // Filtered on sleep, a line between two sleeps says how long the baby was awake.
     let split = false;
-    const rows = entries.map((x) => {
+    const rows = entries.map((x, i) => {
       let head = "";
-      if (!day && !split && (x.sleep ? x.e ?? now : x.at) < A) { split = true; head = `<h3 class="rk-cap">${esc(t("yesterday"))}</h3>`; }
+      const later = show === "sleep" && i ? entries[i - 1] : null;
+      if (later && x.e !== null && later.s - x.e >= 60000) head = `<div class="rk-gap"><span>${esc(t("awakeShort"))}</span><span class="num">${esc(mins(later.s - x.e))}</span></div>`;
+      if (!day && !split && (x.sleep ? x.e ?? now : x.at) < A) { split = true; head += `<h3 class="rk-cap">${esc(t("yesterday"))}</h3>`; }
       if (x.sleep) {
         const span = x.e === null ? `${hm(x.s)} – ${t("nowWord")}` : `${hm(x.s)} – ${hm(x.e)}`;
         return `${head}<button type="button" class="rk-it" data-action="edit-sleep" data-id="${esc(x.r.id)}" aria-label="${esc(`${t("editSleep")}, ${sleepKind(x.s).toLowerCase()} ${span}`)}">
@@ -2555,6 +2558,7 @@
   .rk-cap{margin:0;padding:16px 2px 6px;font-size:14px;font-weight:600;color:var(--be-muted);border-bottom:1px solid var(--be-line)}
   .rk-it{width:100%;min-height:52px;padding:0 2px;border:0;border-bottom:1px solid var(--be-line);background:transparent;display:grid;grid-template-columns:22px minmax(0,1fr) auto 20px;align-items:center;gap:12px;text-align:left;color:var(--be-ink);font-size:16px}
   .rk-it strong{font-weight:600}.rk-it .ico{color:var(--be-muted)}
+  .rk-gap{display:flex;justify-content:space-between;gap:12px;padding:7px 34px 7px 36px;border-bottom:1px solid var(--be-line);font-size:14px;color:var(--be-muted)}
   .rk-ic{display:flex}.rk-ic .ico{color:var(--be-sleep-ink)}
   .rk-ic.f .ico{color:color-mix(in srgb,var(--be-milk) 70%,var(--be-ink))}
   .rk-ic.live{animation:rk-breathe 4s ease-in-out infinite}
@@ -2563,7 +2567,7 @@
   .rk-exp{min-height:48px;margin-top:12px;border:0;background:none;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;color:var(--be-muted)}
   .rk-list{min-width:0;padding:12px 14px 4px;display:grid;align-content:start}
   .rk-foot{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
-  @container (max-width:345px){.rk-seg button{padding:0 10px;font-size:13.5px}.rk-it{font-size:15px;gap:9px}}
+  @container (max-width:345px){.rk-seg button{padding:0 10px;font-size:13.5px}.rk-it{font-size:15px;gap:9px}.rk-gap{padding-inline:33px 31px}}
   @container diary (max-width:345px){.rk-row{padding:11px 2px 10px 14px;gap:0}.rk-row .rk-big{font-size:22px}.rk-row .rk-pen{width:36px}.rk-row .rk-next{font-size:14px;padding:0 6px}.rk-row :is(.rk-lbl,.rk-sum){font-size:13px}.rk-row .rk-sum{padding-right:6px}}
   @container diary (min-width:700px){
     .rk{max-width:1240px;gap:14px;margin-inline:auto}
